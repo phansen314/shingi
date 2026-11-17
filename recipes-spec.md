@@ -1,6 +1,6 @@
 # Feature: shingi as a repo of recipes
 
-**Status:** all the recipes are built: `claim`, `dispatch`, `worktree`, `stale-claims` and `uow`. The Python tool is removed. Written against shingi `main` at v0.4.0, koan v0.14.0 and sesshin 1.2.1.
+**Status:** all the recipes are built: `claim`, `dispatch`, `worktree`, `stale-claims`, `uow` and `graph`. The Python tool is removed. Written against shingi `main` at v0.4.0, koan v0.14.0 and sesshin 1.2.1.
 
 ## Summary
 
@@ -10,7 +10,8 @@ shingi stops being a CLI and becomes a small repo of **recipes**: scripts, with 
 - `/shingi:dispatch <task> [--start] [dir]`: claim a task and start **a new session** for it through sesshin, whose first prompt is `/shingi:claim`, with `--start` if asked for;
 - `/shingi:worktree <folder> [branch] [dir]`: add a git worktree in the repository's `.claude/worktrees` and bind it to a koan folder;
 - `/shingi:stale-claims`: list claims whose session is gone;
-- `/shingi:uow <type> <key> [--in <epic>] [title]`: scaffold a unit of work of type `implementation`, `research` or `epic`, marked with its type, with the type's tasks in order.
+- `/shingi:uow <type> <key> [--in <epic>] [title]`: scaffold a unit of work of type `implementation`, `research` or `epic`, marked with its type, with the type's tasks in order;
+- `/shingi:graph [--hide-complete] [folder or task]`: draw the task graph of the outermost unit of work above it, as a `.dot` and `.png` in the unit's `graphs/` material.
 
 ## Why
 
@@ -24,7 +25,7 @@ shingi stops being a CLI and becomes a small repo of **recipes**: scripts, with 
 1. **Recipes, not a program.** Each recipe is a shell script plus a README, and usually a skill. No binary, no package, no state of its own.
 2. **One-way dependency.** shingi knows koan and sesshin through their JSON contracts. Their docs, code and data never name shingi. A recipe that needs only koan says so and runs without sesshin.
 3. **shingi owns the links it makes.** Following "one program, one namespace", a recipe that ties a claim to a session writes under `shingi`: `{"shingi":{"job":"koan-42"}}` on the koan claim. Never a `sesshin` key in koan, or a `koan` key in sesshin. A link no recipe reads isn't written, unless it's data for the user to read back: `uow` marks each unit's folder with `{"shingi":{"uow":{"type":…,"v":1}}}`, so finished work can be studied by type.
-4. **Skills wrap scripts, never the reverse.** A skill is a one-line `!` call to its recipe's script plus a few sentences telling the session what to do with the output. The exceptions are `dispatch`, `uow` and `worktree`, whose skills may need to ask the user something first, which a `!` call can't wait for. Their text has the session settle the script's arguments from what the user said and the conversation, using koan's reads to find a folder, ask for what's still missing, and then run the script once. The session never runs a write itself, so the script stays the only thing that changes anything, and its checks still apply. A person, a cron job or another harness can run the same script without Claude Code.
+4. **Skills wrap scripts, never the reverse.** A skill is a one-line `!` call to its recipe's script plus a few sentences telling the session what to do with the output. The exceptions are `dispatch`, `graph`, `uow` and `worktree`, whose skills may need to ask the user something first, which a `!` call can't wait for. Their text has the session settle the script's arguments from what the user said and the conversation, using koan's reads to find a folder, ask for what's still missing, and then run the script once. The session never runs a write itself, so the script stays the only thing that changes anything, and its checks still apply. A person, a cron job or another harness can run the same script without Claude Code.
 5. **Every recipe states what it needs and what it writes:** the tools and minimum versions, and every `extra` key it reads or writes. Its script checks the versions first, and names the missing tool plainly.
 6. **Scripts tell, they don't abort.** A skill's `!` command aborts the whole invocation on a non-zero exit. So a script that runs from a skill exits 0 when koan or sesshin refuses, and prints what happened. A refusal's first line begins `DON'T START:`, which is what the skills look for, or `NOT DONE:` in a recipe that starts no work. A non-zero exit is kept for the script's own bugs and bad usage.
 7. **Shell and `jq` only.** POSIX tools, bash, and `jq`. Every script passes shellcheck.
@@ -41,12 +42,14 @@ recipes/
   dispatch/  README.md  dispatch.sh
   worktree/  README.md  worktree.sh
   stale-claims/  README.md  stale-claims.sh
+  graph/     README.md  graph.sh
   uow/       README.md  uow.sh
 claude/skills/
   claim/SKILL.md                  → /shingi:claim <task> [--start]
   dispatch/SKILL.md               → /shingi:dispatch <task> [--start] [dir]
   worktree/SKILL.md               → /shingi:worktree <folder> [branch] [dir]
   stale-claims/SKILL.md           → /shingi:stale-claims
+  graph/SKILL.md                  → /shingi:graph [--hide-complete] [folder or task]
   uow/SKILL.md                    → /shingi:uow <type> <key> [--in <epic>] [title]
 tests/
   run.sh                          runs every test file
@@ -167,6 +170,9 @@ Each recipe's README states its usage, needs and writes in full.
 - **worktree:** `git worktree add` and `koan bind` together, with `koan context --here` to finish. A refused bind removes the worktree again, and the branch if this run made it. The branch defaults to the folder's name, and the directory to `.claude/worktrees/` in the repository, where Claude Code's `EnterWorktree` can switch to it, which it allows between worktrees only under that directory. Since that's inside the checkout, it adds the directory to `.git/info/exclude` when git doesn't already ignore it. Its path goes to `dispatch`. Its skill settles the folder, perhaps from a key, then runs the script (principle 4).
 - **stale-claims:** claims whose `extra.shingi.job` names no live sesshin session, joined with `jq` from `koan task list --claimed` and `sesshin list`, for the user to decide on unclaiming. Claims with no job can't be judged, and are listed apart. It changes nothing.
 - **uow:** a unit of work, as the Python tool had, now as a koan folder named for its key and marked with its type under `extra.shingi.uow`, with a template version `v`. The types are built in, with no config: `implementation` has `setup`, `research`, `implementation`, `review` and `cleanup` phase folders with a task joined to each, and each phase's start gate waits on the previous phase's done gate, so the frontier shows only the current phase: if tasks alone waited on the previous phase, all five start gates would be ready at once. A batch can't make an edge between gates, so `koan block` makes them after it. Its setup task's notes say to run `/shingi:worktree <unit>`, for one worktree per unit, which the coordinator or the user does, since a worker changes nothing in koan. `research` is three tasks in order, `Scope`, `Investigate` and `Write up`, and no worktree. `epic` is the folder alone, and `--in <epic>` joins a unit to it, so the epic's gates enclose its units, which run side by side; an implementation's phases are joined to the unit then, so the unit's gates enclose them. Only the type is stored: the key, title, parent and times come from koan, which keeps `extra` in the archive. It completes nothing, gates included (principle 8). Its skill settles the type, key, epic and title from what the user said, asking for a missing type or key and never inventing one, then runs the script (principle 4). An implementation unit outside an epic has no gates of its own, since nothing joins its phases to it: its first gate is `setup.start`. A research unit's tasks are joined to it, so it has `.start` and `.done`.
+- **graph:** a picture of a unit of work's task graph, for the user to look at. Given any folder or task, it draws the outermost folder above it marked `extra.shingi.uow`, from one `koan export`, so a coordinator and its workers draw the same root, and every drawing of it is numbered in one `graphs/` material folder in that unit's directory: `graph-<n>.dot`, and `graph-<n>.png` when Graphviz's `dot` is there, with `n` one past the highest. Every folder is a box, nested at any depth, and only its own mark decides its look: dashed for a unit, solid for any other, phases included. A phase is only a folder, and isn't inferred from its parent or name, so every level of the tree follows one rule; phases get a mark of their own only if the drawings show they need one. A finished folder, one with no open tasks and some complete (koan calls an empty folder finished too), is one green node that the edges of everything it held meet. Tasks are coloured by state: complete green, claimed light yellow, ready outlined green, blocked grey. Gates are diamonds, and tasks outside the unit at the end of an edge are grey stubs. It runs top to bottom, so a box's start gate sits at its top and its done gate at its bottom. `--hide-complete` leaves out complete tasks, with their edges, and each box says how many it hid; gates stay, so the boxes keep their shape, and finished folders still show as their one node. It writes material and nothing in koan's database, so a worker may run it (principle 8), and since it changes no state, its skill is the one a session may run unasked: the user asks for a graph in words. Without an argument, the skill uses the session's task, or the one root unit, and asks among several.
+
+**Later, for graph:** with no argument, the script itself finds the start from the session's claim (`SESSHIN_JOB`) or the working directory (`koan where --here`, with the repository's checkout bound to the root epic, and each worktree to its unit).
 
 ## Later recipes
 

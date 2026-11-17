@@ -12,15 +12,16 @@ Linux and macOS only.
 | [`/shingi:dispatch <task> [--start] [dir]`](recipes/dispatch/README.md) | Claim a task and start a new session for it, which waits for you or, with `--start`, starts work. The skill asks which if you don't say. | koan, sesshin |
 | [`/shingi:worktree <folder> [branch] [dir]`](recipes/worktree/README.md) | Add a git worktree in the repository's `.claude/worktrees`, on a branch named for the folder by default, and bind it to that folder. | koan, git |
 | [`/shingi:stale-claims`](recipes/stale-claims/README.md) | List claims whose session is gone, for you to decide on. | koan, sesshin |
+| [`/shingi:graph [--hide-complete] [folder or task]`](recipes/graph/README.md) | Draw the task graph of the outermost unit of work above a folder or task, as a `.dot` and `.png` in the unit's `graphs/` material. A session may run it when you ask for a graph. | koan, Graphviz for the PNG |
 | [`/shingi:uow <type> <key> [--in <epic>] [title]`](recipes/uow/README.md) | Scaffold a unit of work, marked with its type: an `implementation` (setup, research, implementation, review and cleanup phases, in order), a `research` (scope, investigate, write up), or an `epic` that holds other units. | koan |
 
 Every recipe needs `jq`. koan must be v0.14.0 or later, and sesshin v1.2.0 or later. Each recipe's README says what it reads and writes.
 
-The skills are for you to invoke, so nothing starts work on its own. A worker session has two steps: `/shingi:claim` holds a task and pauses, so you can work on it with that session, and `--start` goes on to start work, claiming first if need be. From a coordinator session, `/shingi:dispatch` opens a worker at either step. A plain `koan claim` reserves a task for later. The scripts run the same way without Claude Code.
+The skills are for you to invoke, so nothing starts work on its own. The exception is `/shingi:graph`, which only draws, so a session may run it when you ask for a graph. A worker session has two steps: `/shingi:claim` holds a task and pauses, so you can work on it with that session, and `--start` goes on to start work, claiming first if need be. From a coordinator session, `/shingi:dispatch` opens a worker at either step. A plain `koan claim` reserves a task for later. The scripts run the same way without Claude Code.
 
 koan describes the work, and you manage it from a coordinator session. Sessions using `/shingi:claim`, dispatched or not, are workers: they report when they're done, and the coordinator or you run `koan complete`. Workers mustn't run it, because it breaks Claude's auto mode classifier when the session's working directory is a worktree.
 
-`/shingi:dispatch`, `/shingi:uow` and `/shingi:worktree` take plain words as well as exact arguments: the session settles the arguments, asks for what's missing, and runs the script once. Each skill pre-approves its own script, but only in the turn it was invoked in. If the session asks you something first, the script runs in the next turn and goes through Claude Code's usual permission check: auto mode allows it, and otherwise Claude Code asks.
+`/shingi:dispatch`, `/shingi:graph`, `/shingi:uow` and `/shingi:worktree` take plain words as well as exact arguments: the session settles the arguments, asks for what's missing, and runs the script once. Each skill pre-approves its own script, but only in the turn it was invoked in. If the session asks you something first, the script runs in the next turn and goes through Claude Code's usual permission check: auto mode allows it, and otherwise Claude Code asks.
 
 ## Install
 
