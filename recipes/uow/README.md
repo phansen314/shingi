@@ -14,18 +14,31 @@ The title is optional, and becomes the folder's title. In the skill, you can giv
 
 ## The types
 
-**implementation:** five phase folders that run in order, with one task in each.
+**implementation:** six phase folders that run in order, with one task in each.
 
 ```
 /ABC-123
   /setup           Set up ABC-123
   /research        Research ABC-123
+  /spec            Spec ABC-123
   /implementation  Implement ABC-123
   /review          Review ABC-123
   /cleanup         Clean up ABC-123
 ```
 
 Each task is joined to its phase, and each phase's start gate waits on the previous phase's done gate, so `koan frontier /ABC-123` shows only the current phase. A task you add later with `--join /ABC-123/research` falls into the same order. The setup task's notes say to run [`/shingi:worktree /ABC-123`](../worktree/README.md), which makes one worktree for the whole unit, on the branch `ABC-123`, in the repository's `.claude/worktrees/ABC-123`. Every phase's worker can share it. The coordinator session or you run it, because a worker changes nothing in koan.
+
+The other tasks start with notes too, short prompts to fill in:
+
+- **Research** records findings, not decisions. Code from a PoC is thrown away.
+- **Spec** turns the findings into decisions, which you make: what changes, what must not, why, and how we'll know it works. The phase is always there, but two or three lines is enough for a trivial change. If a question needs a PoC, add a spike task to the phase that blocks the spec: `koan task create 'Try X' --folder /ABC-123/spec --join /ABC-123/spec`, then `koan block <spec task> --blocked-by <spike>`.
+- **Implement** builds only what the spec says, tests first, with the docs changes it names.
+- **Review** checks the change against the spec.
+- **Clean up** checks that lasting decisions reached the code repo's docs, and removes PoC leftovers.
+
+The spec is written in the `Spec ABC-123` task's own notes. The later tasks' notes give a command that lists the spec phase's tasks, and the spec's notes give one for the research phase's. The commands use the unit's path, so they stop working if the unit is moved or renamed.
+
+**Before the implementation:** completing `/ABC-123/implementation.start` means you have read the spec, own its decisions, and have left no open questions. A session completes it only when you say so. This is a convention, and nothing enforces it.
 
 Outside an epic, the unit's folder has no gates of its own, since nothing joins the phases to it: the first gate is `/ABC-123/setup.start`, and the unit is done when `/ABC-123/cleanup` is. Inside an epic, the phases are joined to the unit, so it has `.start` and `.done` gates that enclose them.
 
@@ -39,7 +52,7 @@ Outside an epic, the unit's folder has no gates of its own, since nothing joins 
 
 ## The type is data
 
-The unit's folder gets `extra.shingi.uow`, `{"type": "implementation", "v": 1}`, where `v` is the version of the type's template. Nothing else is stored: the key is the folder's name, the title is its title, a unit's epic is the nearest folder above it with a unit of type `epic`, and the times are its tasks'. koan keeps `extra` when work is archived, so finished units can be read back, say for feedback on how each type goes:
+The unit's folder gets `extra.shingi.uow`, `{"type": "implementation", "v": 2}`, where `v` is the version of the type's template: 2 for `implementation`, whose version 1 had no spec phase or notes past setup's, and 1 for the others. Nothing else is stored: the key is the folder's name, the title is its title, a unit's epic is the nearest folder above it with a unit of type `epic`, and the times are its tasks'. koan keeps `extra` when work is archived, so finished units can be read back, say for feedback on how each type goes:
 
 ```sh
 koan folder list --limit null --fields path,title,extra,open,complete | jq '.result.folders[] | select(.extra.shingi.uow)'
