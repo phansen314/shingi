@@ -9,7 +9,6 @@ here=$(cd "$(dirname "$0")" && pwd -P)
 . "$here/../lib.sh"
 
 synopsis="uow.sh <epic|implementation|research> <key> [--in <epic>] [title]"
-phases=(setup research implementation review cleanup)
 
 [ $# -ge 2 ] || usage "$synopsis"
 type=$1
@@ -72,10 +71,106 @@ if [ -n "$parent" ]; then
 fi
 root=$parent/$key
 
+# list_phase PHASE: the command that lists a phase's tasks. It uses the path,
+# since the tasks' IDs aren't known until the batch is made.
+list_phase() {
+	printf 'koan task list %s/%s --direct --state open,complete --fields title,gate,notes_path --limit null' "$root" "$1"
+}
+
+# phase_notes PHASE: the starting notes of a phase's task; setup's are below.
+# A function, since bash 3.2 misreads an apostrophe in a heredoc inside $(...).
+phase_notes() {
+	case $1 in
+	research)
+		cat <<EOF
+Findings, not decisions: the spec phase decides.
+
+A PoC answers one of the questions below, and stops when it's answered. Throw its code away: keep it outside the unit's worktree, and never commit it to the unit's branch or reuse it as the implementation.
+
+## Questions
+
+(What to find out. If there's nothing, write "Nothing to learn" and why.)
+
+## Findings
+
+(What was learned, with evidence.)
+
+## Surprises
+
+## Ruled out
+EOF
+		;;
+	spec)
+		cat <<EOF
+Read the research findings first. This lists the research tasks; read the notes of each one whose gate is null:
+
+    $(list_phase research)
+
+Then fill in the headings below. Two or three lines in all is enough for a trivial change.
+
+- The user makes the decisions. List the options and open questions, and don't settle them alone.
+- If a question needs a PoC, report it, so that the coordinator can add a spike task to this phase that blocks this one.
+- Rules that outlive this unit belong in the code repo's own docs. Under What changes, name the docs that need changing.
+
+## What changes
+
+## What must not change
+
+## Decisions and why
+
+(Point each to its finding, if it has one.)
+
+## Open questions
+
+## How we'll know it works
+EOF
+		;;
+	implementation)
+		cat <<EOF
+Read the spec first, and build only what it says. It's in the notes of the task titled "Spec $key":
+
+    $(list_phase spec)
+
+- Write tests from "How we'll know it works" before the code.
+- Make the docs changes the spec names, so that review covers them.
+- If the spec is silent or wrong, stop and report the gap. Don't invent behaviour.
+EOF
+		;;
+	review)
+		cat <<EOF
+Check the change, docs included, against the spec, not only for code quality. The spec is in the notes of the task titled "Spec $key":
+
+    $(list_phase spec)
+
+## Behaviour the spec doesn't have
+
+## Spec statements with no test
+
+## Decisions made during the build that should go back into the spec
+
+## Other problems
+EOF
+		;;
+	cleanup)
+		cat <<EOF
+- Check that the spec's lasting decisions reached the code repo's docs, and report any that didn't. The spec is in the notes of the task titled "Spec $key":
+
+      $(list_phase spec)
+
+- Remove any PoC leftovers.
+
+## Follow-ups for the coordinator
+EOF
+		;;
+	esac
+}
+
 # jq's output is built apart from the batch, so that a failure here can't look like koan's.
-input=$(jq -n --arg type "$type" --arg root "$root" --arg key "$key" --arg title "$title" --arg parent "$parent" '
+input=$(jq -n --arg type "$type" --arg root "$root" --arg key "$key" --arg title "$title" --arg parent "$parent" \
+	--arg research "$(phase_notes research)" --arg spec "$(phase_notes spec)" --arg implementation "$(phase_notes implementation)" \
+	--arg review "$(phase_notes review)" --arg cleanup "$(phase_notes cleanup)" '
 	def nested: if $parent == "" then {} else {join: [$parent]} end;
-	({path: $root, extra: {shingi: {uow: {type: $type, v: 1}}}}
+	({path: $root, extra: {shingi: {uow: {type: $type, v: (if $type == "implementation" then 2 else 1 end)}}}}
 		+ (if $title == "" then {} else {title: $title} end) + nested) as $unit
 	| if $type == "epic" then
 		{folders: [$unit], tasks: []}
@@ -86,12 +181,18 @@ input=$(jq -n --arg type "$type" --arg root "$root" --arg key "$key" --arg title
 			{title: "Write up \($key)", blocked_by: ["$investigate"],
 				notes: "Write the findings in this task'"'"'s notes, for the coordinator or the user to read.\n"}]}
 	else
-		[["setup", "Set up"], ["research", "Research"], ["implementation", "Implement"], ["review", "Review"], ["cleanup", "Clean up"]]
-		| map({path: "\($root)/\(.[0])", verb: .[1]}) as $phases
+		[
+			["setup", "Set up", "Make the worktree for this unit. The coordinator session or the user runs /shingi:worktree \($root) from the repository, which makes the branch \($key) in .claude/worktrees/\($key) and binds it to \($root). A worker can'"'"'t do this, since it changes nothing in koan: report that it needs doing."],
+			["research", "Research", $research],
+			["spec", "Spec", $spec],
+			["implementation", "Implement", $implementation],
+			["review", "Review", $review],
+			["cleanup", "Clean up", $cleanup]
+		]
+		| map({path: "\($root)/\(.[0])", verb: .[1], notes: "\(.[2])\n"}) as $phases
 		| {
 			folders: ([$unit] + ($phases | map({path} + (if $parent == "" then {} else {join: [$root]} end)))),
-			tasks: ($phases | map({title: "\(.verb) \($key)", folder: .path, join: [.path]}
-				+ (if .verb == "Set up" then {notes: "Make the worktree for this unit. The coordinator session or the user runs /shingi:worktree \($root) from the repository, which makes the branch \($key) in .claude/worktrees/\($key) and binds it to \($root). A worker can'"'"'t do this, since it changes nothing in koan: report that it needs doing.\n"} else {} end)))
+			tasks: ($phases | map({title: "\(.verb) \($key)", folder: .path, join: [.path], notes}))
 		}
 	end')
 
@@ -108,7 +209,7 @@ fi
 # A batch can't make an edge between gates, so these follow it, one by one.
 if [ "$type" = implementation ]; then
 	previous=
-	for phase in "${phases[@]}"; do
+	for phase in $(jq -r '.tasks[].folder | split("/")[-1]' <<<"$input"); do
 		if [ -n "$previous" ] && ! blocked=$(koan block "$root/$phase.start" --blocked-by "$root/$previous" 2>/dev/null); then
 			stop "$root and its tasks were made, but $phase doesn't wait on $previous, nor any later phase on the one before it. Tell the user, quoting koan's message: running this again won't fix it, since the folder now exists."
 			printf '%s\n' "$blocked"

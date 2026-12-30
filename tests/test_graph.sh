@@ -55,7 +55,7 @@ has 'label="EP (epic)"; style=dashed;'
 has 'label="B1 (implementation)"; style=dashed;'
 has 'label="setup"; style=solid;'
 has 'label="parser"; style=solid;'
-equals "$(grep -c '^subgraph cluster_' <<<"$out")" 9
+equals "$(grep -c '^subgraph cluster_' <<<"$out")" 10
 
 test_case "tasks are coloured by state, and gates are diamonds"
 epic

@@ -13,7 +13,7 @@ Linux and macOS only.
 | [`/shingi:worktree <folder> [branch] [dir]`](recipes/worktree/README.md) | Add a git worktree in the repository's `.claude/worktrees`, on a branch named for the folder by default, and bind it to that folder. | koan, git |
 | [`/shingi:stale-claims`](recipes/stale-claims/README.md) | List claims whose session is gone, for you to decide on. | koan, sesshin |
 | [`/shingi:graph [--hide-complete] [folder or task]`](recipes/graph/README.md) | Draw the task graph of the outermost unit of work above a folder or task, as a `.dot` and `.png` in the unit's `graphs/` material. A session may run it when you ask for a graph. | koan, Graphviz for the PNG |
-| [`/shingi:uow <type> <key> [--in <epic>] [title]`](recipes/uow/README.md) | Scaffold a unit of work, marked with its type: an `implementation` (setup, research, implementation, review and cleanup phases, in order), a `research` (scope, investigate, write up), or an `epic` that holds other units. | koan |
+| [`/shingi:uow <type> <key> [--in <epic>] [title]`](recipes/uow/README.md) | Scaffold a unit of work, marked with its type: an `implementation` (setup, research, spec, implementation, review and cleanup phases, in order), a `research` (scope, investigate, write up), or an `epic` that holds other units. | koan |
 
 Every recipe needs `jq`. koan must be v0.14.0 or later, and sesshin v1.2.0 or later. Each recipe's README says what it reads and writes.
 

@@ -17,6 +17,25 @@ complete_ref() {
 	koan complete "$(koan where "$1" | jq -r .result.id)" >/dev/null
 }
 
+# notes_of ID: the text of a task's notes.
+notes_of() {
+	cat "$(koan show "$1" | jq -r .result.task.notes_path)"
+}
+
+# own_task FOLDER TITLE: the ID of the task with that title in FOLDER.
+own_task() {
+	koan task list "$1" --direct --state open,complete --fields title --limit null |
+		jq -r --arg title "$2" '.result.tasks[] | select(.title == $title) | .id'
+}
+
+# listed_by ID: what the read command in a task's notes prints, run as written.
+listed_by() {
+	local command
+	command=$(notes_of "$1" | sed -n 's/^ *\(koan task list .*\)$/\1/p')
+	[ -n "$command" ] || fail "no read command in the notes of @$1"
+	bash -c "$command"
+}
+
 # phase_task PHASE: the ID of the phase's own task.
 phase_task() {
 	koan task list "/ABC-123/$1" --direct --fields gate --limit null | jq -r '[.result.tasks[] | select(.gate == null)][0].id'
@@ -28,13 +47,14 @@ exit_is 0
 lacks 'NOT DONE'
 has 'Scaffolded /ABC-123, a unit of type implementation: Fix the login bug'
 equals "$(koan show /ABC-123 | jq -r .result.folder.title)" 'Fix the login bug'
-equals "$(koan show /ABC-123 | jq -c .result.folder.extra)" '{"shingi":{"uow":{"type":"implementation","v":1}}}'
+equals "$(koan show /ABC-123 | jq -c .result.folder.extra)" '{"shingi":{"uow":{"type":"implementation","v":2}}}'
 equals "$(koan show /ABC-123/setup | jq -c .result.folder.extra)" '{}'
-for phase in setup research implementation review cleanup; do
+for phase in setup research spec implementation review cleanup; do
 	koan show "/ABC-123/$phase" >/dev/null || fail "no folder for $phase"
 done
 equals "$(koan show "$(phase_task setup)" | jq -r .result.task.title)" 'Set up ABC-123'
 equals "$(koan show "$(phase_task research)" | jq -r .result.task.title)" 'Research ABC-123'
+equals "$(koan show "$(phase_task spec)" | jq -r .result.task.title)" 'Spec ABC-123'
 equals "$(koan show "$(phase_task implementation)" | jq -r .result.task.title)" 'Implement ABC-123'
 equals "$(koan show "$(phase_task review)" | jq -r .result.task.title)" 'Review ABC-123'
 equals "$(koan show "$(phase_task cleanup)" | jq -r .result.task.title)" 'Clean up ABC-123'
@@ -45,12 +65,66 @@ has 'a gate to complete'
 
 test_case "only the setup task's notes say how to make the worktree"
 "$uow" implementation ABC-123 >/dev/null
-setup_notes=$(cat "$(koan show "$(phase_task setup)" | jq -r .result.task.notes_path)")
-out=$setup_notes
+out=$(notes_of "$(phase_task setup)")
 has '/shingi:worktree /ABC-123'
 has '.claude/worktrees/ABC-123'
-out=$(cat "$(koan show "$(phase_task research)" | jq -r .result.task.notes_path)" 2>/dev/null)
-lacks '/shingi:worktree'
+for phase in research spec implementation review cleanup; do
+	out=$(notes_of "$(phase_task "$phase")")
+	[ -n "$out" ] || fail "no notes for $phase"
+	lacks '/shingi:worktree'
+done
+
+test_case "each phase task's notes say what the phase is for"
+"$uow" implementation ABC-123 >/dev/null
+out=$(notes_of "$(phase_task research)")
+has 'Findings, not decisions'
+has "keep it outside the unit's worktree"
+has 'Nothing to learn'
+out=$(notes_of "$(phase_task spec)")
+has 'Read the research findings first'
+has 'The user makes the decisions'
+has 'spike task'
+for heading in 'What changes' 'What must not change' 'Decisions and why' 'Open questions' "How we'll know it works"; do
+	has "## $heading"
+done
+out=$(notes_of "$(phase_task implementation)")
+has 'Read the spec first, and build only what it says'
+has "Write tests from \"How we'll know it works\" before the code"
+has 'Make the docs changes the spec names'
+has 'stop and report the gap'
+out=$(notes_of "$(phase_task review)")
+has 'against the spec, not only for code quality'
+has "## Behaviour the spec doesn't have"
+has '## Spec statements with no test'
+out=$(notes_of "$(phase_task cleanup)")
+has 'lasting decisions reached'
+has 'Remove any PoC leftovers'
+
+test_case "the notes' commands find the spec and the findings, in and out of an epic"
+"$uow" implementation ABC-123 >/dev/null
+"$uow" epic PAY-1 >/dev/null
+"$uow" implementation ABC-123 --in /PAY-1 >/dev/null
+for unit in /ABC-123 /PAY-1/ABC-123; do
+	spec=$(own_task "$unit/spec" 'Spec ABC-123')
+	research=$(own_task "$unit/research" 'Research ABC-123')
+	spike=$(new_task 'Try the other gateway' --folder "$unit/spec" --join "$unit/spec")
+	koan block "$spec" --blocked-by "$spike" >/dev/null
+	late=$(new_task 'Read the logs' --folder "$unit/research" --join "$unit/research")
+	for state in open complete; do
+		if [ "$state" = complete ]; then
+			koan complete "$research" "$late" "$spike" "$spec" >/dev/null
+		fi
+		equals "$(koan show "$spec" | jq -r .result.task.state)" "$state"
+		for reader in "implementation:Implement" "review:Review" "cleanup:Clean up"; do
+			id=$(own_task "$unit/${reader%%:*}" "${reader#*:} ABC-123")
+			out=$(notes_of "$id")
+			has 'titled "Spec ABC-123"'
+			equals "$(listed_by "$id" | jq -r '.result.tasks[] | select(.title == "Spec ABC-123") | .notes_path')" \
+				"$(koan show "$spec" | jq -r .result.task.notes_path)"
+		done
+		equals "$(listed_by "$spec" | jq -c '[.result.tasks[] | select(.gate == null) | .id] | sort')" "[$research,$late]"
+	done
+done
 
 test_case "the title is optional, and may hold shell characters"
 run "$uow" implementation ABC-1
@@ -63,7 +137,7 @@ equals "$(koan show /ABC-2 | jq -r .result.folder.title)" "it's \$HOME"
 test_case "completes nothing, and the phases open one at a time, in order"
 "$uow" implementation ABC-123 >/dev/null
 equals "$(koan task list /ABC-123 --state complete --limit 1 --fields id | jq -r .result.total)" 0
-for phase in setup research implementation review cleanup; do
+for phase in setup research spec implementation review cleanup; do
 	equals "$(frontier)" "(/ABC-123/$phase.start)"
 	complete_ref "/ABC-123/$phase.start"
 	equals "$(frontier)" "(/ABC-123/$phase)"
@@ -162,7 +236,7 @@ equals "$(frontier_of /BIG-1)" "(/BIG-1/ABC-1.start) (/BIG-1/R-1.start)"
 complete_ref /BIG-1/ABC-1.start
 equals "$(frontier_of /BIG-1/ABC-1)" "(/BIG-1/ABC-1/setup.start)"
 equals "$(koan show /BIG-1.done | jq -r '[.result.task.blocked_by[].ref | sub("^@[0-9]+ "; "")] | sort | join(" ")')" "(/BIG-1/ABC-1.done) (/BIG-1/R-1.done)"
-equals "$(koan show /BIG-1/ABC-1.done | jq -r '.result.task.blocked_by | length')" 5
+equals "$(koan show /BIG-1/ABC-1.done | jq -r '.result.task.blocked_by | length')" 6
 
 test_case "a unit added to an epic under way lists only its own gate as ready"
 "$uow" epic BIG-1 >/dev/null
