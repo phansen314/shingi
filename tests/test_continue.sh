@@ -180,6 +180,197 @@ mv "$HOME/list-new" "$HOME/list-out"
 run "$continue_sh"
 lacks 'same Claude Code process'
 
+# chose LABEL...: exactly these labels, in order, and no bookmark was marked by the listing.
+chose() {
+	exit_is 0
+	case $out in
+	"CHOOSE:"*) ;;
+	*) fail "expected a first line beginning CHOOSE:" ;;
+	esac
+	equals "$(sed -n 's/^label: //p' <<<"$out")" "$(printf '%s\n' "$@")"
+	equals "$(marks)" "$marked"
+}
+
+# marks: how many bookmarks are marked as continued.
+marks() {
+	grep -rl '^Continued ' "$HOME/koan-root" 2>/dev/null | wc -l | tr -d ' '
+}
+
+# bound UNIT: goes to a directory bound to that unit.
+bound() {
+	mkdir -p "$HOME/work"
+	koan bind "$1" "$HOME/work" >/dev/null || fail "koan bind failed"
+	cd "$HOME/work" || exit 1
+}
+
+test_case "one candidate in this unit is picked, and one in another unit isn't considered"
+"$uow" research R-1 >/dev/null
+"$uow" research R-2 >/dev/null
+bound /R-1
+mark /R-1 one
+mine=$file
+mark /R-2 two
+sessions
+run "$continue_sh"
+loaded "$mine"
+has "it is the only one in /R-1 not yet continued"
+
+test_case "several candidates in this unit are listed, newest first, one a name"
+"$uow" implementation ABC-123 >/dev/null
+bound /ABC-123
+at 2026-12-28-1000
+mark /ABC-123 one
+at 2026-12-29-1000
+mark /ABC-123/review two
+at 2026-12-30-1000
+mark /ABC-123 one
+newest=$file
+marked=0
+run "$continue_sh"
+chose one two
+has "path: $newest"
+has '(/ABC-123/review) · 24 hours old'
+
+test_case "the only candidate is from a live session: it's listed, not picked"
+"$uow" research R-1 >/dev/null
+bound /R-1
+session 2 200
+mark /R-1 other
+session 3 100
+sessions 2:200:live 3:100:live
+marked=0
+run "$continue_sh"
+chose other
+has 'its session is still live'
+
+test_case "a name's newest was continued: its older ones don't surface"
+"$uow" research R-1 >/dev/null
+bound /R-1
+at 2026-12-29-1000
+mark /R-1 one
+at 2026-12-30-1000
+mark /R-1 one
+"$continue_sh" "$file" >/dev/null
+mark /R-1 two
+run "$continue_sh"
+loaded "$file"
+
+test_case "one already continued isn't picked automatically, but is by name, sessions pruned or not"
+"$uow" research R-1 >/dev/null
+bound /R-1
+session 1 100
+mark /R-1 one
+session 2 100
+sessions 1:100 2:100:live
+"$continue_sh" >/dev/null
+marked=1
+run "$continue_sh"
+chose one
+has 'already continued'
+has 'nothing in /R-1 is waiting'
+sessions 2:100:live
+run "$continue_sh"
+chose one
+has 'already continued'
+run "$continue_sh" one
+loaded "$file"
+has 'already been continued'
+
+test_case "a bookmark whose session was pruned is still a candidate"
+"$uow" research R-1 >/dev/null
+bound /R-1
+session 1 100
+mark /R-1 one
+session 2 100
+sessions 2:100:live
+run "$continue_sh"
+loaded "$file"
+
+test_case "outside any unit, the latest 10 from every unit are listed"
+"$uow" research R-1 >/dev/null
+"$uow" research R-2 >/dev/null
+for n in 10 11 12 13 14 15; do
+	at "2026-12-30-${n}00"
+	mark /R-1 "a$n"
+	mark /R-2 "b$n"
+done
+marked=0
+run "$continue_sh"
+chose b15 a15 b14 a14 b13 a13 b12 a12 b11 a11
+has "this directory is not in a koan folder"
+has '10 of 12'
+
+test_case "names: exact beats partial, even in another unit, and case is ignored"
+"$uow" research R-1 >/dev/null
+"$uow" research R-2 >/dev/null
+bound /R-1
+mark /R-1 login-fix-review
+partial=$file
+mark /R-2 Login-Fix
+exact=$file
+run "$continue_sh" login-fix
+loaded "$exact"
+run "$continue_sh" login fix
+loaded "$exact"
+run "$continue_sh" REVIEW
+loaded "$partial"
+
+test_case "names: this unit comes before the others, and the newest of a name is taken"
+"$uow" research R-1 >/dev/null
+"$uow" research R-2 >/dev/null
+bound /R-1
+at 2026-12-28-1000
+mark /R-1 same
+at 2026-12-29-1000
+mark /R-1 same
+mine=$file
+at 2026-12-30-1000
+mark /R-2 same
+run "$continue_sh" same
+loaded "$mine"
+
+test_case "names: several that match are listed, and none is refused"
+"$uow" research R-1 >/dev/null
+at 2026-12-30-1000
+mark /R-1 login-fix
+at 2026-12-30-1100
+mark /R-1 login-review
+marked=0
+run "$continue_sh" login
+chose login-review login-fix
+has 'several bookmarks match login'
+run "$continue_sh" nope
+stopped
+has "no bookmark's name matches nope"
+equals "$(marks)" 0
+
+test_case "the same name in two units is listed, with labels that differ"
+"$uow" research R-1 >/dev/null
+"$uow" research R-2 >/dev/null
+at 2026-12-30-1000
+mark /R-1 same
+at 2026-12-30-1100
+mark /R-2 same
+at 2026-12-30-1200
+mark /R-2 same
+marked=0
+run "$continue_sh" same
+chose 'same (/R-2)' 'same (/R-1)'
+run "$continue_sh"
+chose 'same (/R-2, 2026-12-30-1200)' 'same (/R-2, 2026-12-30-1100)' 'same (/R-1)'
+
+test_case "without sesshin, it picks by unit, and says what it can't tell"
+"$uow" research R-1 >/dev/null
+bound /R-1
+session 1 100
+mark /R-1 one
+session 2 100
+sessions 1:100:live 2:100:live
+only_tools jq koan date awk grep
+run "$continue_sh"
+loaded "$file"
+has "sesshin isn't available"
+
 test_case "koan missing"
 only_tools jq
 run "$continue_sh"

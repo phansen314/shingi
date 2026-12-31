@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints a bookmark that bookmark.sh wrote, for this session to go on from, and marks it
-# as continued. See README.md beside this file. Refusals exit 0 and begin NOT DONE.
+# as continued. When it can't tell which one is meant, it lists them and marks nothing.
+# See README.md beside this file. Refusals exit 0 and begin NOT DONE.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -72,6 +73,9 @@ self=$(this_session) || self=null
 sessions=$(say=: require_sesshin && sesshin list --liveness all --include-headless \
 	--fields pid,pid_started_at,started_at,ended_at,liveness 2>/dev/null | jq -ce '.result.sessions' 2>/dev/null) || sessions=null
 
+# Set only where the choice depends on what sesshin knows.
+note=
+
 # load BOOKMARK WHY: prints it, and marks it as continued.
 load() {
 	local path cwd by body
@@ -84,6 +88,7 @@ load() {
 	if [ "$(jq -r .continued <<<"$1")" = true ]; then
 		printf 'It has already been continued, as its last lines say.\n'
 	fi
+	[ -z "$note" ] || printf '%s\n' "$note"
 	body=$(cat "$path")
 	by=$(jq -r 'if . == null then "" else "by #\(.id) (\(.session_id)) " end' <<<"$self")
 	if ! { printf '\nContinued %sat %s\n' "$by" "$now" >>"$path"; } 2>/dev/null; then
@@ -113,19 +118,88 @@ case $wanted in
 	;;
 esac
 
-# After /clear, the session before this one ran in the same process. Go back through
-# them to the first whose newest bookmark hasn't been continued.
-found=$(jq -c --argjson self "$self" --slurpfile sessions <(printf '%s\n' "$sessions") '
-	. as $bookmarks
-	| [($sessions[0] // [])[] | select($self.pid != null and .pid == $self.pid
-		and .pid_started_at == $self.pid_started_at and .session_id != $self.session_id)]
-	| sort_by(.ended_at // .started_at) | reverse
-	| first(.[] as $earlier
-		| first($bookmarks[] | select(.session.uuid == $earlier.session_id))
-		| select(.continued | not)) // empty' <<<"$bookmarks")
-if [ -n "$found" ]; then
-	load "$found" "session #$(jq -r .session.id <<<"$found"), earlier in this same Claude Code process, made it"
-	exit 0
+if [ "$sessions" = null ]; then
+	note="sesshin isn't available, so this can't tell which session was cleared, or which are still live."
+elif [ "$self" = null ]; then
+	note="sesshin doesn't know this session, so this can't tell which session was cleared."
 fi
 
-stop "no earlier session in this process left a bookmark to continue. Tell the user to give a path."
+if [ -z "$wanted" ]; then
+	# After /clear, the session before this one ran in the same process. Go back through
+	# them to the first whose newest bookmark hasn't been continued.
+	found=$(jq -c --argjson self "$self" --slurpfile sessions <(printf '%s\n' "$sessions") '
+		. as $bookmarks
+		| [($sessions[0] // [])[] | select($self.pid != null and .pid == $self.pid
+			and .pid_started_at == $self.pid_started_at and .session_id != $self.session_id)]
+		| sort_by(.ended_at // .started_at) | reverse
+		| first(.[] as $earlier
+			| first($bookmarks[] | select(.session.uuid == $earlier.session_id))
+			| select(.continued | not)) // empty' <<<"$bookmarks")
+	if [ -n "$found" ]; then
+		load "$found" "session #$(jq -r .session.id <<<"$found"), earlier in this same Claude Code process, made it"
+		exit 0
+	fi
+fi
+
+unit=null
+if where=$(koan where --here 2>/dev/null); then
+	unit=$(jq -r '.result.folder.path // empty' <<<"$where")
+	unit=$(home_folder "$unit" <<<"$folders" | jq '.path')
+fi
+
+# What to do: load the one item, choose among them, or, with none, nothing.
+choice=$(jq -c --arg name "${wanted// /-}" --argjson unit "${unit:-null}" --slurpfile sessions <(printf '%s\n' "$sessions") '
+	# The same name in two units is two names.
+	def newest_each: group_by([.unit, (.name | ascii_downcase)]) | map(.[0]) | sort_by(.stamp, .path) | reverse;
+	([($sessions[0] // [])[] | select(.liveness != "ended") | .session_id]) as $live
+	| ($name | ascii_downcase) as $like
+	| map(.live = (.session.uuid as $uuid | $uuid != null and ($live | index($uuid) != null)))
+	| . as $all
+	| map(select($unit != null and .unit == $unit)) as $here
+	| if $name != "" then
+		def exact: map(select((.name | ascii_downcase) == $like));
+		def partial: map(select(.name | ascii_downcase | contains($like)));
+		first(($here | exact), ($all | exact), ($here | partial), ($all | partial), [] | select(length > 0)) // []
+		| newest_each
+		| if length == 1 then {do: "load", why: "it is the newest bookmark whose name matches \($name), in \(.[0].unit)"}
+			elif length > 1 then {do: "choose", why: "several bookmarks match \($name)"}
+			else {do: "stop"} end + {items: .}
+	else
+		($here | newest_each | map(select(.continued | not)))
+		| if length == 1 and (.[0].live | not) then
+				{do: "load", why: "it is the only one in \($unit) not yet continued", items: .}
+			elif length == 1 then
+				{do: "choose", why: "the only bookmark in \($unit) not yet continued is from a session that is still live", items: .}
+			elif length > 1 then
+				{do: "choose", why: "\(length) bookmarks in \($unit) have not been continued", items: .}
+			else
+				{do: "choose", items: $all, why: (if $unit == null then "this directory is not in a koan folder" else "nothing in \($unit) is waiting to be continued" end
+					+ ", so these are the latest from every unit")}
+			end
+	end' <<<"$bookmarks")
+
+case $(jq -r .do <<<"$choice") in
+load)
+	[ -z "$wanted" ] || note=
+	load "$(jq -c '.items[0]' <<<"$choice")" "$(jq -r .why <<<"$choice")"
+	;;
+choose)
+	jq -r --arg note "$note" '
+		(.items | length) as $total
+		| (.items[:10] | map(.label = .name)) as $items
+		| ($items | group_by(.label) | map(select(length > 1) | .[].path)) as $same
+		| ($items | map(if .path as $p | $same | index($p) then .label = "\(.name) (\(.unit))" else . end)) as $items
+		| ($items | group_by(.label) | map(select(length > 1) | .[].path)) as $same
+		| ($items | map(if .path as $p | $same | index($p) then .label = "\(.name) (\(.unit), \(.stamp))" else . end)) as $items
+		| "CHOOSE: \(.why). Newest first\(if $total > 10 then ", 10 of \($total)" else "" end).",
+			(if $note == "" then empty else $note end),
+			($items[] | "",
+				"label: \(.label)",
+				"description: \([.place // .ref, .age, (if .continued then "already continued" else empty end),
+					(if .live then "its session is still live" else empty end)] | join(" · "))",
+				"path: \(.path)")' <<<"$choice"
+	;;
+*)
+	stop "no bookmark's name matches $wanted. Tell the user; /shingi:continue with nothing after it finds one."
+	;;
+esac

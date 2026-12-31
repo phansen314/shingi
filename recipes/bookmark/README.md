@@ -9,7 +9,7 @@ recipes/bookmark/bookmark.sh /ABC-123 login-review <where-i-am.md   # the script
 ```
 
 1. **Before you leave,** while the cache is still warm, run `/shingi:bookmark`. The session writes the bookmark from what it already knows, and ends with a line to copy.
-2. **When you're back,** run `/clear`, or open a new session in the same directory, and paste the line: [`/shingi:continue <path>`](../continue/README.md). Going back to the old session instead would read all of it again.
+2. **When you're back,** run `/clear`, or open a new session in the same directory, and paste the line: [`/shingi:continue <path>`](../continue/README.md). After `/clear`, `/shingi:continue` on its own finds it too. Going back to the old session instead would read all of it again.
 
 The new session checks whether things have moved, says where they stand, and waits for you.
 

@@ -81,6 +81,16 @@ require_sesshin() {
 	fi
 }
 
+# home_folder PATH: the folder whose bookmarks/ a folder uses, as JSON, from koan folder
+# list's envelope on standard input: the nearest one at or above PATH that's marked as a
+# unit of work, or else PATH's own.
+home_folder() {
+	jq -c --arg path "$1" '
+		[.result.folders[] | .path as $p | select($path == $p or ($path | startswith($p + "/")))]
+		| sort_by(.path | length)
+		| (map(select(.extra.shingi.uow != null)) | last) // last'
+}
+
 # this_session: prints sesshin's record of the session this runs in, on one line; false,
 # printing nothing, without sesshin or outside a session. Call it after require_koan.
 this_session() {

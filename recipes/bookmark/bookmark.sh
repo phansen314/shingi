@@ -49,11 +49,7 @@ if ! folders=$(koan folder list --limit null --fields path,ref,extra,dir 2>/dev/
 	printf '%s\n' "$folders"
 	exit 0
 fi
-# The nearest folder at or above it that's marked as a unit of work, or else itself.
-home=$(jq -c --arg path "$path" '
-	[.result.folders[] | .path as $p | select($path == $p or ($path | startswith($p + "/")))]
-	| sort_by(.path | length)
-	| (map(select(.extra.shingi.uow != null)) | last) // last' <<<"$folders")
+home=$(home_folder "$path" <<<"$folders")
 dir=$(jq -r '.dir // empty' <<<"$home")
 if [ -z "$dir" ]; then
 	stop "koan didn't say where $path is kept. Tell the user; nothing was written."
