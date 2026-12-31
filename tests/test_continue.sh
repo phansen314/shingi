@@ -20,6 +20,14 @@ session() {
 		'{ok: true, result: {session: {id: $id, session_id: "uuid-\($id)", pid: $pid, pid_started_at: "boot:\($pid)"}}, warnings: []}' >"$HOME/show-out"
 }
 
+# sessions ID:PID[:live]...: every session sesshin lists, in the order they ended.
+sessions() {
+	jq -cn --args '{ok: true, result: {sessions: ($ARGS.positional | to_entries | map((.value | split(":")) as $s
+		| {id: ($s[0] | tonumber), session_id: "uuid-\($s[0])", pid: ($s[1] | tonumber), pid_started_at: "boot:\($s[1])",
+			started_at: "2026-12-30T00:00:00Z", liveness: ($s[2] // "ended"),
+			ended_at: (if $s[2] then null else "2026-12-30T10:\(10 + .key):00Z" end)}))}, warnings: []}' "$@" >"$HOME/list-out"
+}
+
 # mark TARGET NAME [TEXT]: writes a bookmark, and sets $file to its path.
 mark() {
 	file=$(printf '%s\n' "${3-## Next step}" | "$bookmark" "$1" "$2" | sed -n 's|^/shingi:continue ||p')
@@ -119,6 +127,58 @@ run "$continue_sh" "$file"
 loaded "$file"
 has "Read $file in full"
 lacks xxxxxxxxxx
+
+test_case "after /clear, a session's own bookmark is picked, not the newest"
+"$uow" research R-1 >/dev/null
+at 2026-12-30-1000
+session 1 100
+mark /R-1 mine
+mine=$file
+at 2026-12-30-1100
+session 2 200
+mark /R-1 other
+session 3 100
+sessions 1:100 2:200:live 3:100:live
+run "$continue_sh"
+loaded "$mine"
+has 'chosen because session #1, earlier in this same Claude Code process, made it'
+grep -q '^Continued ' "$file" && fail "the other bookmark was marked"
+
+test_case "/clear twice, with no bookmark in the middle session"
+"$uow" research R-1 >/dev/null
+session 1 100
+mark /R-1 mine
+session 3 100
+sessions 1:100 2:100 3:100:live
+run "$continue_sh"
+loaded "$file"
+
+test_case "the latest earlier session wins, by when it ended, with its newest bookmark"
+"$uow" research R-1 >/dev/null
+at 2026-12-30-1000
+session 5 100
+mark /R-1 first
+at 2026-12-30-1100
+mark /R-1 second
+second=$file
+at 2026-12-30-1200
+session 6 100
+mark /R-1 third
+session 7 100
+sessions 6:100 5:100 7:100:live
+run "$continue_sh"
+loaded "$second"
+
+test_case "a reused process ID isn't the same process"
+"$uow" research R-1 >/dev/null
+session 1 100
+mark /R-1 one
+session 2 100
+sessions 1:100 2:100:live
+jq -c '.result.sessions[0].pid_started_at = "another boot"' "$HOME/list-out" >"$HOME/list-new"
+mv "$HOME/list-new" "$HOME/list-out"
+run "$continue_sh"
+lacks 'same Claude Code process'
 
 test_case "koan missing"
 only_tools jq

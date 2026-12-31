@@ -13,7 +13,7 @@ shingi stops being a CLI and becomes a small repo of **recipes**: scripts, with 
 - `/shingi:uow <type> <key> [--in <epic>] [title]`: scaffold a unit of work of type `implementation`, `research` or `epic`, marked with its type, with the type's tasks in order;
 - `/shingi:graph [--hide-complete] [folder or task]`: draw the task graph of the outermost unit of work above it, as a `.dot` and `.png` in the unit's `graphs/` material;
 - `/shingi:bookmark [folder or task] [name]`: write down where this session is, as a file in the unit's `bookmarks/` material, to go on from after `/clear`;
-- `/shingi:continue <path>`: load a bookmark into this session, check whether things have moved, and wait.
+- `/shingi:continue [path]`: load a bookmark into this session, check whether things have moved, and wait.
 
 ## Why
 
@@ -56,7 +56,7 @@ claude/skills/
   graph/SKILL.md                  → /shingi:graph [--hide-complete] [folder or task]
   uow/SKILL.md                    → /shingi:uow <type> <key> [--in <epic>] [title]
   bookmark/SKILL.md               → /shingi:bookmark [folder or task] [name]
-  continue/SKILL.md               → /shingi:continue <path>
+  continue/SKILL.md               → /shingi:continue [path]
 tests/
   run.sh                          runs every test file
   lib.sh                          a scratch HOME per test, assertions
@@ -144,7 +144,7 @@ Scripts find `lib.sh` and each other from their own path: Claude Code fills `${C
   - `stale-claims`: live, gone and no job, and that it changes nothing.
   - `uow`: what each type makes and its `extra`, the phases or tasks opening one at a time, each phase task's notes, the notes' commands finding the spec and the findings, with the task open and complete, in and out of an epic, and beside a spike, a task joined later, units in an epic and an epic in an epic, each refusal making nothing, and a refused edge saying what's left.
   - `bookmark`: the file's path, name and contents, shell characters in the text kept as they are, the nearest unit chosen from a phase, a task, and a unit in an epic, a folder outside any unit, a second bookmark beside the first, nothing changed in koan's database, and each refusal writing nothing.
-  - `continue`: a path, what it prints and marks, the old format, another directory, sesshin missing, and each refusal changing nothing.
+  - `continue`: a path, the session's own bookmark after `/clear` once and twice, what it prints and marks, the old format, another directory, sesshin missing, and each refusal changing nothing.
   - Every script that a skill runs exits 0 on every refusal, and prints the refused tool's envelope.
 - **shellcheck** on every script, in CI.
 - CI on Linux and macOS, reusing today's workflow's action pins.
@@ -188,6 +188,7 @@ Each recipe's README states its usage, needs and writes in full.
 - **continue:** loads a bookmark into a session, usually right after `/clear`.
   - **All state is in the bookmark.** The script appends `Continued by #<id> (<uuid>) at <time>` to the one it loads, and a bookmark with such a line counts as already continued. It's the only thing it writes. sesshin is only read, so pruning its sessions loses nothing, and without it the recipe still works.
   - **A path** must be a bookmark in koan's tree.
+  - **With nothing given, after `/clear`,** it finds the earlier sessions of this same process in sesshin, by `pid` and `pid_started_at`, and starting from the one that ended last, takes the first whose newest bookmark, matched by UUID, hasn't been continued. Several sessions are often going at once, so the newest bookmark may be another one's.
   - **Skill:** a `!` call, going by the first line: `BOOKMARK:` has the session compare the bookmark with how things are now, say where they stand, and wait; `NOT DONE:` is reported. Only the user invokes it, as with `claim`. The script prints the file, so no `Read` permission is needed.
 
 **Later, for bookmark:** pruning old ones, if real use wants it.

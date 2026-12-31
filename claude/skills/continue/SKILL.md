@@ -2,7 +2,7 @@
 name: continue
 description: Go on from a bookmark that /shingi:bookmark wrote, usually right after /clear.
 disable-model-invocation: true
-argument-hint: <path>
+argument-hint: [path], or nothing after /clear
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/recipes/continue/continue.sh:*)
 ---
 !`"${CLAUDE_PLUGIN_ROOT}/recipes/continue/continue.sh" $ARGUMENTS`

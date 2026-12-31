@@ -69,6 +69,8 @@ if [ -z "$bookmarks" ]; then
 fi
 
 self=$(this_session) || self=null
+sessions=$(say=: require_sesshin && sesshin list --liveness all --include-headless \
+	--fields pid,pid_started_at,started_at,ended_at,liveness 2>/dev/null | jq -ce '.result.sessions' 2>/dev/null) || sessions=null
 
 # load BOOKMARK WHY: prints it, and marks it as continued.
 load() {
@@ -111,4 +113,19 @@ case $wanted in
 	;;
 esac
 
-stop "give the path of a bookmark. Tell the user."
+# After /clear, the session before this one ran in the same process. Go back through
+# them to the first whose newest bookmark hasn't been continued.
+found=$(jq -c --argjson self "$self" --slurpfile sessions <(printf '%s\n' "$sessions") '
+	. as $bookmarks
+	| [($sessions[0] // [])[] | select($self.pid != null and .pid == $self.pid
+		and .pid_started_at == $self.pid_started_at and .session_id != $self.session_id)]
+	| sort_by(.ended_at // .started_at) | reverse
+	| first(.[] as $earlier
+		| first($bookmarks[] | select(.session.uuid == $earlier.session_id))
+		| select(.continued | not)) // empty' <<<"$bookmarks")
+if [ -n "$found" ]; then
+	load "$found" "session #$(jq -r .session.id <<<"$found"), earlier in this same Claude Code process, made it"
+	exit 0
+fi
+
+stop "no earlier session in this process left a bookmark to continue. Tell the user to give a path."
