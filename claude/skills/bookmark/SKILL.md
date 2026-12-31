@@ -1,6 +1,6 @@
 ---
 name: bookmark
-description: Write down where this session is, as a bookmark file in the koan unit of work's bookmarks/ material, so that a fresh session can go on from it without rereading this one. Use when the user asks to bookmark this session or their place in the work, such as before a break or a meeting.
+description: Write down where this session is, as a bookmark in the koan unit of work's bookmarks/ material, so that a fresh session can go on from it without rereading this one. Use when the user asks to bookmark this session or their place in the work, such as before a break or a meeting.
 argument-hint: [folder or task] [name], or nothing
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/recipes/bookmark/bookmark.sh:*), Bash(koan where:*), Bash(koan folder list:*)
 ---

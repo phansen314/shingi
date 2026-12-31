@@ -13,12 +13,32 @@ recipes/bookmark/bookmark.sh /ABC-123 login-review <where-i-am.md   # the script
 
 The new session checks whether things have moved, says where they stand, and waits for you.
 
-**Where it goes:** `bookmarks/<YYYY-MM-DD-HHMM>-<name>-bookmark.md`, in local time, in the directory of the **nearest** unit of work at or above the folder or task, so all of a unit's phases share one `bookmarks/`. In an epic, that's the unit's folder, not the epic's. Outside any unit, it's the folder itself.
+**Where it goes:** a directory of its own, `bookmarks/<YYYY-MM-DD-HHMM>-<name>/`, in local time, in the directory of the **nearest** unit of work at or above the folder or task, so all of a unit's phases share one `bookmarks/`. In an epic, that's the unit's folder, not the epic's. Outside any unit, it's the folder itself.
 
-**What's in it:** the script writes the name, time, unit, the folder or task given, working directory, git branch and commit, and how many uncommitted changes there are, if any, the session's sesshin ID and UUID, and what to do on reading it. Without sesshin, or outside a session, it says the session isn't recorded, and writes the rest. The session writes the rest: the goal, where things stand, the next step, decisions, what's being waited on, and where to look. If it's a worker, it says so first, with the rules a worker keeps, and it marks decisions that aren't in the spec or the task's notes yet.
+**`bookmark.md`** is what the next session reads, and you can too. The script writes a heading: the name, time, unit, the folder or task given, working directory, git branch and commit, how many uncommitted changes there are, if any, and what to do on reading it. The session writes the text: the goal, where things stand, the next step, decisions, what's being waited on, and where to look. If it's a worker, it says so first, with the rules a worker keeps, and it marks decisions that aren't in the spec or the task's notes yet.
+
+**`metadata.json`** is what the scripts read. `made` is written here, and [`continue`](../continue/README.md) adds to `continued` each time it loads the bookmark:
+
+```json
+{
+  "v": 1,
+  "made": {
+    "at": "2026-12-30T16:15:42Z",
+    "session": 12,
+    "uuid": "0b6c5a3e-…",
+    "pid": 4945,
+    "pid_started_at": "linux:…",
+    "checkout": "/home/me/api",
+    "about": "task @7 (/ABC-123/review)"
+  },
+  "continued": []
+}
+```
+
+`session` and `uuid` are the session's sesshin ID and its UUID. `pid` and `pid_started_at` are its Claude Code process, which `/clear` keeps, so they link one session to the next. `checkout` is the git checkout, or else the directory. `about` is the folder or task given, when it isn't the unit itself. Without sesshin, or outside a session, the session and process are left out, and the output says so.
 
 **Needs:** koan v0.14.0 or later, and `jq`. `git` for the branch, commit and uncommitted changes, if the directory is in a repository. sesshin v1.2.0 or later to record the session.
 
-**Reads:** the folder or task, and each folder's `extra.shingi.uow`, and this session's record in sesshin. **Writes:** the one file, which koan keeps as the folder's material. Nothing in koan's database. Nothing removes old bookmarks: delete them as you like.
+**Reads:** the folder or task, each folder's `extra.shingi.uow`, and this session's record in sesshin. **Writes:** the one directory, which koan keeps as the folder's material. Nothing in koan's database. Nothing removes old bookmarks: delete their directories as you like.
 
-**Refuses**, with a first line beginning `NOT DONE:` and exit 0, when the name holds anything but letters, digits and hyphens, the text is empty or blank, koan can't show the folder or task, it's koan's root or a task in it, the file already exists, or it can't be written. Nothing is written then. Bad usage exits 2.
+**Refuses**, with a first line beginning `NOT DONE:` and exit 0, when the name holds anything but letters, digits and hyphens, the text is empty or blank, koan can't show the folder or task, it's koan's root or a task in it, the bookmark already exists, or it can't be written. Nothing is written then. Bad usage exits 2.
