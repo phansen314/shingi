@@ -32,14 +32,29 @@ case $text in
 	;;
 esac
 
+# how_to_fix CREATE FOLDER: how to get a folder and bookmark this in it, ready to paste.
+how_to_fix() {
+	printf '\n%s\n\n    koan folder create %s\n\nThen bookmark this session in it:\n\n    /shingi:bookmark %s %s\n' \
+		"$1" "$2" "$3" "$name"
+}
+
 if ! shown=$(koan show "$target" 2>/dev/null); then
+	# A path with nothing at it: perhaps the folder is still to be made.
+	if [[ $target == /* ]] && jq -e '.error.kind == "not-found"' >/dev/null 2>&1 <<<"$shown"; then
+		stop "nothing was bookmarked, because koan couldn't show $target: there's no such folder. Tell the user that first, then how to fix it, as below. Don't create the folder yourself."
+		how_to_fix "Unless the path is a typo, create the folder:" "$(printf %q "$target")" "$target"
+		printf '\n%s\n' "$shown"
+		exit 0
+	fi
 	stop "koan couldn't show $target. Tell the user, quoting koan's message; nothing was written."
 	printf '%s\n' "$shown"
 	exit 0
 fi
 path=$(jq -r '.result.folder.path // .result.task.folder.path // empty' <<<"$shown")
 if [ -z "$path" ] || [ "$path" = / ]; then
-	stop "$target is koan's root or sits in it, so there's no folder to keep a bookmark in. Tell the user; nothing was written."
+	stop "nothing was bookmarked, because $target is koan's root or sits in it, and a bookmark needs a folder. Tell the user that first, then how to fix it, as below. Don't create a folder yourself."
+	how_to_fix "If there's no folder for this work yet, create one. One shared folder does for one-offs, under any name, such as:" \
+		"/one-offs --title 'One-offs'" "<folder>"
 	exit 0
 fi
 task=$(jq -r '.result.task.ref // empty' <<<"$shown")

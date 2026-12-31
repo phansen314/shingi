@@ -181,6 +181,38 @@ mark / one
 stopped
 equals "$(bookmarks)" 0
 
+test_case "koan's root, or a task in it, says first that nothing was bookmarked, then how to fix it"
+for target in / "@$(new_task loose)"; do
+	mark "$target" zsh-prompt
+	stopped
+	[[ $out == "NOT DONE: nothing was bookmarked"* ]] || fail "it doesn't say so first"
+	has "koan folder create /one-offs --title 'One-offs'"
+	has '/shingi:bookmark <folder> zsh-prompt'
+	lacks 'koan bind'
+done
+equals "$(bookmarks)" 0
+
+test_case "a folder that doesn't exist gives the command to create it, which works"
+mark '/one offs' zsh-prompt
+stopped
+mark /one-offs zsh-prompt
+stopped
+[[ $out == "NOT DONE: nothing was bookmarked"* ]] || fail "it doesn't say so first"
+has '/shingi:bookmark /one-offs zsh-prompt'
+koan show /one-offs >/dev/null 2>&1 && fail "the script created the folder"
+create=$(sed -n 's/^ *\(koan folder create .*\)/\1/p' <<<"$out")
+equals "$create" 'koan folder create /one-offs'
+bash -c "$create" >/dev/null
+mark /one-offs zsh-prompt
+exit_is 0
+equals "$(dirname "$(written)")" "$(dir_of /one-offs)/bookmarks"
+
+test_case "a task that doesn't exist gives koan's message, and no command to create a folder"
+mark @999 one
+stopped
+has "koan couldn't show @999"
+lacks 'koan folder create'
+
 test_case "a folder that can't be written to refuses"
 "$uow" research R-1 >/dev/null
 : >"$(dir_of /R-1)/bookmarks"

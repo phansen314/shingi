@@ -13,6 +13,13 @@ recipes/bookmark/bookmark.sh /ABC-123 login-review <where-i-am.md   # the script
 
 The new session checks whether things have moved, says where they stand, and waits for you.
 
+**The work needs a koan folder.** If you name none, the session isn't clearly working on one, and the directory isn't bound to one, the session warns that nothing was bookmarked, says how to fix it, and stops. It never creates a folder or guesses at one. For one-offs, make one shared folder, with any name, and name it each time, from any directory:
+
+```sh
+koan folder create /one-offs --title 'One-offs'
+/shingi:bookmark /one-offs zsh-prompt
+```
+
 **A dispatched worker** should go on with `/clear`, in the same window, which keeps its sesshin job, `koan-<id>`. An ordinary new window has no job, so [`stale-claims`](../stale-claims/README.md) would list the task as abandoned, and `sesshin focus koan-42` wouldn't find the session. If its window is closed, open one with the job:
 
 ```sh
@@ -47,4 +54,4 @@ sesshin spawn --job koan-42 --cwd <its directory> --prompt '/shingi:continue <pa
 
 **Reads:** the folder or task, each folder's `extra.shingi.uow`, and this session's record in sesshin. **Writes:** the one directory, which koan keeps as the folder's material. Nothing in koan's database. Nothing removes old bookmarks: delete their directories as you like.
 
-**Refuses**, with a first line beginning `NOT DONE:` and exit 0, when the name holds anything but letters, digits and hyphens, the text is empty or blank, koan can't show the folder or task, it's koan's root or a task in it, the bookmark already exists, or it can't be written. Nothing is written then. Bad usage exits 2.
+**Refuses**, with a first line beginning `NOT DONE:` and exit 0, when the name holds anything but letters, digits and hyphens, the text is empty or blank, koan can't show the folder or task, it's koan's root or a task in it, the bookmark already exists, or it can't be written. Nothing is written then. For koan's root, or a folder that doesn't exist, it also prints the commands that create one and bookmark in it. Bad usage exits 2.
