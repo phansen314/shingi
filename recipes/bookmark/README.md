@@ -13,9 +13,15 @@ recipes/bookmark/bookmark.sh /ABC-123 login-review <where-i-am.md   # the script
 
 The new session checks whether things have moved, says where they stand, and waits for you.
 
+**A dispatched worker** should go on with `/clear`, in the same window, which keeps its sesshin job, `koan-<id>`. An ordinary new window has no job, so [`stale-claims`](../stale-claims/README.md) would list the task as abandoned, and `sesshin focus koan-42` wouldn't find the session. If its window is closed, open one with the job:
+
+```sh
+sesshin spawn --job koan-42 --cwd <its directory> --prompt '/shingi:continue <path>'
+```
+
 **Where it goes:** a directory of its own, `bookmarks/<YYYY-MM-DD-HHMM>-<name>/`, in local time, in the directory of the **nearest** unit of work at or above the folder or task, so all of a unit's phases share one `bookmarks/`. In an epic, that's the unit's folder, not the epic's. Outside any unit, it's the folder itself.
 
-**`bookmark.md`** is what the next session reads, and you can too. The script writes a heading: the name, time, unit, the folder or task given, working directory, git branch and commit, how many uncommitted changes there are, if any, and what to do on reading it. The session writes the text: the goal, where things stand, the next step, decisions, what's being waited on, and where to look. If it's a worker, it says so first, with the rules a worker keeps, and it marks decisions that aren't in the spec or the task's notes yet.
+**`bookmark.md`** is what the next session reads, and you can too. The script writes a heading: the name, time, unit, the folder or task given, working directory, git branch and commit, how many uncommitted changes there are, if any, and what to do on reading it. The session writes the text: the goal, where things stand, the next step, decisions, what's being waited on, and where to look. If it's a worker, it says so first, with the rules a worker keeps. If it's the coordinator, it says that, and lists the workers it's waiting on. It marks decisions that aren't in the spec or the task's notes yet.
 
 **`metadata.json`** is what the scripts read. `made` is written here, and [`continue`](../continue/README.md) adds to `continued` each time it loads the bookmark:
 

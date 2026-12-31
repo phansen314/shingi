@@ -99,6 +99,8 @@ load() {
 	fi
 }
 
+# The unit named, if one was: then only its bookmarks count.
+named=
 case $wanted in
 */*)
 	while IFS= read -r bookmark; do
@@ -108,12 +110,18 @@ case $wanted in
 			exit 0
 		fi
 	done < <(jq -c '.[]' <<<"$bookmarks")
-	if [ -e "$wanted" ]; then
-		stop "$wanted isn't a bookmark in koan's tree. Tell the user; nothing was loaded."
-	else
-		stop "$wanted doesn't exist. Tell the user; nothing was loaded."
+	named=$(koan show "${wanted%/}" 2>/dev/null | jq -r '.result.folder.path // .result.task.folder.path // empty')
+	[ -z "$named" ] || named=$(home_folder "$named" <<<"$folders" | jq -r '.path // empty')
+	if [ -z "$named" ]; then
+		stop "$wanted is neither a bookmark nor a folder in koan's tree. Tell the user; nothing was loaded."
+		exit 0
 	fi
-	exit 0
+	bookmarks=$(jq -c --arg unit "$named" 'map(select(.unit == $unit))' <<<"$bookmarks")
+	if [ "$bookmarks" = '[]' ]; then
+		stop "there are no bookmarks in $named. Tell the user; nothing was loaded."
+		exit 0
+	fi
+	wanted=
 	;;
 esac
 
@@ -124,17 +132,20 @@ elif [ "$self" = null ]; then
 fi
 
 unit=null
-if where=$(koan where --here 2>/dev/null); then
+if [ -n "$named" ]; then
+	unit=$(jq -n --arg unit "$named" '$unit')
+elif where=$(koan where --here 2>/dev/null); then
 	unit=$(jq -r '.result.folder.path // empty' <<<"$where")
 	unit=$(home_folder "$unit" <<<"$folders" | jq '.path')
 fi
 
 # What to do: load the one item, choose among them, or, with none, nothing. "Here" is this
-# checkout, or this directory's unit.
+# checkout, or this directory's unit, or the unit named.
 choice=$(jq -c --arg name "${wanted// /-}" --argjson unit "${unit:-null}" --arg checkout "$here_checkout" \
-	--argjson self "$self" --slurpfile sessions <(printf '%s\n' "$sessions") '
+	--arg named "$named" --argjson self "$self" --slurpfile sessions <(printf '%s\n' "$sessions") '
 	([($sessions[0] // [])[] | select(.liveness != "ended") | .session_id]) as $live
 	| ($name | ascii_downcase) as $like
+	| (if $named == "" then "here" else "in \($named)" end) as $where
 	| map(.live = (.uuid as $uuid | $uuid != null and ($live | index($uuid) != null)))
 	| . as $all
 	| map(select(.checkout == $checkout or ($unit != null and .unit == $unit))) as $here
@@ -162,15 +173,15 @@ choice=$(jq -c --arg name "${wanted// /-}" --argjson unit "${unit:-null}" --arg 
 			elif $last != null then
 				{do: "choose", why: "\($last.name), the last bookmark this Claude Code process used, is no longer waiting to be continued", order: "That one first, then the newest", items: ([$last] + $waiting)}
 			elif ($near | length) == 1 and ($near[0].live | not) then
-				{do: "load", why: "it is the only one waiting to be continued in this checkout or its unit", items: $near}
+				{do: "load", why: "it is the only one waiting to be continued \(if $named == "" then "in this checkout or its unit" else $where end)", items: $near}
 			elif ($near | length) == 1 then
-				{do: "choose", why: "the only bookmark waiting to be continued here is from a session that is still live", items: $near}
+				{do: "choose", why: "the only bookmark waiting to be continued \($where) is from a session that is still live", items: $near}
 			elif $near != [] then
-				{do: "choose", why: "\($near | length) bookmarks here are waiting to be continued", items: $near}
+				{do: "choose", why: "\($near | length) bookmarks \($where) are waiting to be continued", items: $near}
 			elif $far != [] then
 				{do: "choose", why: "nothing here is waiting to be continued, so these are the ones waiting elsewhere", items: $far}
 			else
-				{do: "choose", why: "no bookmark is waiting to be continued, so these are the latest of all", items: $all}
+				{do: "choose", why: "no bookmark \(if $named == "" then "" else "\($where) " end)is waiting to be continued, so these are the latest", items: $all}
 			end
 	end' <<<"$bookmarks")
 

@@ -119,12 +119,12 @@ printf 'mine\n' >"$(dirname "$file")/2026-12-30-1000-mine/bookmark.md"
 for path in "$HOME/2026-12-30-1000-copy" "$(dirname "$file")/2026-12-30-1000-mine"; do
 	run "$continue_sh" "$path"
 	stopped
-	has "isn't a bookmark in koan's tree"
+	has "neither a bookmark nor a folder in koan's tree"
 done
 continued "$HOME/2026-12-30-1000-copy" && fail "the copy was marked"
 run "$continue_sh" /nope/x
 stopped
-has "doesn't exist"
+has "neither a bookmark nor a folder in koan's tree"
 
 test_case "one whose metadata can't be read is skipped, and the others still load"
 "$uow" research R-1 >/dev/null
@@ -376,6 +376,52 @@ marked=5
 run "$continue_sh"
 chose coordinator
 has 'these are the ones waiting elsewhere'
+
+test_case "a unit, or a phase in it, picks from that unit alone, wherever this is"
+"$uow" implementation ABC-123 >/dev/null
+"$uow" research R-2 >/dev/null
+"$uow" research R-3 >/dev/null
+at 2026-12-30-1000
+session 1 100
+mark /ABC-123 mine
+mine=$file
+at 2026-12-30-1100
+mark /R-2 other
+session 2 100
+run "$continue_sh" /R-3
+stopped
+has 'no bookmarks in /R-3'
+run "$continue_sh" /ABC-123/review
+loaded "$mine"
+has 'session #1, earlier'
+continued "$file" && fail "the other unit's was marked"
+elsewhere
+session 3 300
+marked=1
+run "$continue_sh" /ABC-123
+chose mine
+has 'no bookmark in /ABC-123 is waiting'
+at 2026-12-30-1200
+session 4 400
+mark /ABC-123 again
+session 5 500
+run "$continue_sh" /ABC-123/
+loaded "$file"
+has 'the only one waiting to be continued in /ABC-123.'
+
+test_case "a unit with several waiting is listed"
+"$uow" research R-1 >/dev/null
+"$uow" research R-2 >/dev/null
+at 2026-12-30-1000
+mark /R-1 one
+at 2026-12-30-1100
+mark /R-1 two
+at 2026-12-30-1200
+mark /R-2 three
+marked=0
+run "$continue_sh" /R-1
+chose two one
+has '2 bookmarks in /R-1 are waiting'
 
 test_case "a list has at most 10"
 "$uow" research R-1 >/dev/null

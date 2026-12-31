@@ -16,7 +16,7 @@ The script waits unless told `--start`. The skill settles it first, from your ar
 
 **Writes:** the claim's `extra`, `{"shingi":{"by":"dispatch","job":"koan-42"}}`, and the session's sesshin job, `koan-42`. Claiming first means nothing else can take the task while the window opens. The new session recognises the claim by its job.
 
-**The handle:** `sesshin focus koan-42`, `sesshin show koan-42` and `sesshin send koan-42 --text '…'` reach the session.
+**The handle:** `sesshin focus koan-42`, `sesshin show koan-42` and `sesshin send koan-42 --text '…'` reach the session. The job lasts through `/clear`, but not in a new window: [`bookmark`](../bookmark/README.md) says how a worker goes on after a break.
 
 **The directory:** `--cwd` is passed only when you give one, so a template's directory applies otherwise, and then the working directory. Two dispatches with no directory share a checkout, so give each its own, such as one from [`worktree`](../worktree/README.md).
 

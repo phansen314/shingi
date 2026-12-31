@@ -100,7 +100,7 @@ if ! {
 	{
 		printf '# Bookmark: %s\n\n' "$name"
 		printf '%s · %s%s  \n%s\n\n' "$stamp" "$unit" "${about:+ · $about}" "$place"
-		printf 'Things may have moved since. Check the branch, the commit, any uncommitted changes and anything under Waiting on, say where things stand, then wait for the user.\n\n'
+		printf 'Things may have moved since. Check the branch, the commit and any uncommitted changes in that directory, and anything under Waiting on, say where things stand, then wait for the user.\n\n'
 		printf '%s\n' "$text"
 	} >"$bookmark/bookmark.md" &&
 		event_here "$self" "$about" | jq '{v: 1, made: ., continued: []}' >"$bookmark/metadata.json"

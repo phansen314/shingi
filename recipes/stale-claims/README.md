@@ -13,6 +13,6 @@ recipes/stale-claims/stale-claims.sh
 
 **Prints** an envelope: `.result.stale`, each with `ref`, `title`, `claimed_at` and `job`; and `.result.no_job`, claims with no job, which can't be judged, such as a plain `koan claim` or `/shingi:claim` outside a sesshin job.
 
-A session of unknown liveness counts as live. A session that hasn't started yet, such as one waiting at Claude's workspace-trust dialog, isn't in `sesshin list`, so it shows as stale.
+A session of unknown liveness counts as live. A session that hasn't started yet, such as one waiting at Claude's workspace-trust dialog, isn't in `sesshin list`, so it shows as stale. So does a task whose worker was [bookmarked](../bookmark/README.md) and its window closed: look in the unit's `bookmarks/` before unclaiming.
 
 **Refuses**, with a first line beginning `NOT DONE:` and exit 0, when a tool is missing or fails. Bad usage exits 2.
