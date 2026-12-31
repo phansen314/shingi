@@ -1,6 +1,6 @@
 ---
 name: bookmark
-description: Write down where this session is, as a bookmark file in the koan unit of work's bookmarks/ material, so that a fresh session can go on from it without rereading this one. Use when the user asks to bookmark this session or their place in the work, such as before a break or a meeting.
+description: Write down where this session is, as a bookmark in the koan unit of work's bookmarks/ material, so that a fresh session can go on from it without rereading this one. Use when the user asks to bookmark this session or their place in the work, such as before a break or a meeting.
 argument-hint: [folder or task] [name], or nothing
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/recipes/bookmark/bookmark.sh:*), Bash(koan where:*), Bash(koan folder list:*)
 ---
@@ -17,16 +17,20 @@ If you're a worker, because this session used /shingi:claim or went on from a bo
 
 > This session is a worker on @<id>: keep that task's notes up to date, change nothing else in koan (/shingi:graph and /shingi:bookmark are fine), and never run `koan complete` or `koan unclaim`. When it's done, or you stop early, report it, with any follow-ups, to the coordinator session or the user.
 
+If you're the coordinator, because this session dispatched workers, the user calls it that, or it went on from a bookmark that says so, begin it with this one instead:
+
+> This session is the coordinator for <unit>: its workers report here, and it or the user completes their tasks.
+
 Then write the text, about a page at most, under these headings, leaving out any that would be empty:
 
 - `## Goal`: what the user is after.
 - `## Where things stand`: what's done, and what's half done. Say what you haven't verified.
 - `## Next step`: the very next thing to do, exact enough to act on.
 - `## Decisions`: what was settled and why, what was ruled out, and what the user asked for or corrected along the way. Mark any that aren't in the spec or the task's notes "not in the notes yet", since later phases read those and never bookmarks.
-- `## Waiting on`: a CI run, someone's review, a question the user hasn't answered.
+- `## Waiting on`: workers you dispatched that haven't reported back, each by task and job, such as `@42` (`koan-42`); a CI run, someone's review, a question the user hasn't answered.
 - `## Where to look`: files with line numbers, koan tasks, branches, PRs, commands that matter.
 
-Point to notes, specs and diffs rather than copying them. Leave out secrets, such as tokens and passwords. The script adds the time, folder, directory, branch, commit and number of uncommitted changes.
+Point to notes, specs and diffs rather than copying them. Leave out secrets, such as tokens and passwords. The script adds the time, folder, session, directory, branch, commit and number of uncommitted changes.
 
 Run this once, from the directory you're working in:
 
@@ -36,4 +40,4 @@ Run this once, from the directory you're working in:
 END-OF-BOOKMARK
 ```
 
-End your reply with the `Continue from the bookmark …` line it prints, exactly, in a code block of its own, for the user to copy. If the output begins with NOT DONE, do what it says instead. Then stop: don't go on with the work.
+End your reply with the `/shingi:continue …` line it prints, exactly, in a code block of its own, for the user to copy. If it says the session isn't recorded, say so in a few words first. If the output begins with NOT DONE, do what it says instead. Then stop: don't go on with the work.

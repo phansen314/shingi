@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A fake sesshin. spawn needs a real terminal, so this records spawn's arguments,
 # one a line, to $HOME/spawn-args, and prints what a test put in $HOME/spawn-out,
-# exiting with $HOME/spawn-rc. list prints $HOME/list-out.
+# exiting with $HOME/spawn-rc. list prints $HOME/list-out,
+# and show prints $HOME/show-out, or fails without one, as outside a session.
 set -u
 
 case ${1:-} in
@@ -11,6 +12,11 @@ version)
 	;;
 list)
 	cat "$HOME/list-out" 2>/dev/null || printf '%s\n' '{"ok":true,"result":{"sessions":[],"total":0,"truncated":false},"warnings":[]}'
+	;;
+show)
+	cat "$HOME/show-out" 2>/dev/null && exit 0
+	printf '%s\n' '{"ok":false,"error":{"kind":"not-found","message":"the stub knows no such session"},"warnings":[]}'
+	exit 1
 	;;
 spawn)
 	shift

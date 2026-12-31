@@ -14,7 +14,8 @@ Linux and macOS only.
 | [`/shingi:stale-claims`](recipes/stale-claims/README.md) | List claims whose session is gone, for you to decide on. | koan, sesshin |
 | [`/shingi:graph [--hide-complete] [folder or task]`](recipes/graph/README.md) | Draw the task graph of the outermost unit of work above a folder or task, as a `.dot` and `.png` in the unit's `graphs/` material. A session may run it when you ask for a graph. | koan, Graphviz for the PNG |
 | [`/shingi:uow <type> <key> [--in <epic>] [title]`](recipes/uow/README.md) | Scaffold a unit of work, marked with its type: an `implementation` (setup, research, spec, implementation, review and cleanup phases, in order), a `research` (scope, investigate, write up), or an `epic` that holds other units. | koan |
-| [`/shingi:bookmark [folder or task] [name]`](recipes/bookmark/README.md) | Write down where this session is, as a file in the unit of work's `bookmarks/` material, and get a line to paste after `/clear` to go on from there. A session may run it when you ask for a bookmark. | koan |
+| [`/shingi:bookmark [folder or task] [name]`](recipes/bookmark/README.md) | Write down where this session is, in the unit of work's `bookmarks/` material, and get a line to paste after `/clear` to go on from there. A session may run it when you ask for a bookmark. | koan; sesshin if you have it |
+| [`/shingi:continue [name, unit or path]`](recipes/continue/README.md) | Go on from a bookmark: load it, by default the one the session you just cleared made or the one waiting here, check whether things have moved, say where they stand, and wait. | koan; sesshin if you have it |
 
 Every recipe needs `jq`. koan must be v0.14.0 or later, and sesshin v1.2.0 or later. Each recipe's README says what it reads and writes.
 
@@ -22,7 +23,7 @@ The skills are for you to invoke, so nothing starts work on its own. The excepti
 
 koan describes the work, and you manage it from a coordinator session. Sessions using `/shingi:claim`, dispatched or not, are workers: they report when they're done, and the coordinator or you run `koan complete`. Workers mustn't run it, because it breaks Claude's auto mode classifier when the session's working directory is a worktree.
 
-`/shingi:bookmark`, `/shingi:dispatch`, `/shingi:graph`, `/shingi:uow` and `/shingi:worktree` take plain words as well as exact arguments: the session settles the arguments, asks for what's missing, and runs the script once. Each skill pre-approves its own script, but only in the turn it was invoked in. If the session asks you something first, the script runs in the next turn and goes through Claude Code's usual permission check: auto mode allows it, and otherwise Claude Code asks.
+`/shingi:bookmark`, `/shingi:dispatch`, `/shingi:graph`, `/shingi:uow` and `/shingi:worktree` take plain words as well as exact arguments: the session settles the arguments, asks for what's missing, and runs the script once. `/shingi:continue` runs its script straight away, and asks you only when it can't tell which bookmark you mean. Each skill pre-approves its own script, but only in the turn it was invoked in. If the session asks you something in text first, the script runs in the next turn and goes through Claude Code's usual permission check: auto mode allows it, and otherwise Claude Code asks.
 
 ## Install
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Writes down where a session is, from the text on standard input, as a file in the
-# bookmarks/ material of the nearest unit of work, for a fresh session to go on from.
+# Writes down where a session is, from the text on standard input, as a directory
+# in the bookmarks/ material of the nearest unit of work, for a fresh session to go on from.
 # See README.md beside this file. Refusals exit 0 and begin NOT DONE.
 set -uo pipefail
 
@@ -49,15 +49,29 @@ if ! folders=$(koan folder list --limit null --fields path,ref,extra,dir 2>/dev/
 	printf '%s\n' "$folders"
 	exit 0
 fi
-# The nearest folder at or above it that's marked as a unit of work, or else itself.
-home=$(jq -c --arg path "$path" '
-	[.result.folders[] | .path as $p | select($path == $p or ($path | startswith($p + "/")))]
-	| sort_by(.path | length)
-	| (map(select(.extra.shingi.uow != null)) | last) // last' <<<"$folders")
+home=$(home_folder "$path" <<<"$folders")
 dir=$(jq -r '.dir // empty' <<<"$home")
 if [ -z "$dir" ]; then
 	stop "koan didn't say where $path is kept. Tell the user; nothing was written."
 	exit 0
+fi
+
+# What was given, when it's more than the unit itself: a unit's phases share one bookmarks/.
+unit=$(jq -r .ref <<<"$home")
+given=$(jq -r '.result.folder.ref // empty' <<<"$shown")
+if [ -n "$task" ]; then
+	about="task $task"
+elif [ "$given" != "$unit" ]; then
+	about="folder $given"
+else
+	about=
+fi
+
+unrecorded=" This session isn't recorded in it, since sesshin is missing or doesn't know the session."
+if self=$(this_session); then
+	unrecorded=
+else
+	self=null
 fi
 
 place="In $(pwd -P)"
@@ -69,24 +83,32 @@ if commit=$(git rev-parse --short HEAD 2>/dev/null); then
 fi
 
 stamp=$(date +%Y-%m-%d-%H%M)
-file=$dir/bookmarks/$stamp-$name-bookmark.md
-if [ -e "$file" ]; then
-	stop "$file already exists, and was left as it was. Run it again with another name."
+bookmark=$dir/bookmarks/$stamp-$name
+
+# mkdir fails when it exists, so no other bookmark is written over.
+if ! mkdir -p "$dir/bookmarks" 2>/dev/null || ! mkdir "$bookmark" 2>/dev/null; then
+	if [ -e "$bookmark" ]; then
+		stop "$bookmark already exists, and was left as it was. Run it again with another name."
+	else
+		stop "$bookmark couldn't be made. Tell the user."
+	fi
 	exit 0
 fi
 
-# noclobber, so that a file made since the check above isn't lost.
-if ! mkdir -p "$dir/bookmarks" 2>/dev/null || ! (
-	set -C
+# metadata.json goes last: until it's there, continue doesn't take this for a bookmark.
+if ! {
 	{
 		printf '# Bookmark: %s\n\n' "$name"
-		printf '%s · %s%s  \n%s\n\n' "$stamp" "$(jq -r .ref <<<"$home")" "${task:+ · task $task}" "$place"
-		printf 'Things may have moved since. Check the branch, the commit, any uncommitted changes and anything under Waiting on, say where things stand, then wait for the user.\n\n'
+		printf '%s · %s%s  \n%s\n\n' "$stamp" "$unit" "${about:+ · $about}" "$place"
+		printf 'Things may have moved since. Check the branch, the commit and any uncommitted changes in that directory, and anything under Waiting on, say where things stand, then wait for the user.\n\n'
 		printf '%s\n' "$text"
-	} >"$file"
-) 2>/dev/null; then
-	stop "$file couldn't be written. Tell the user."
+	} >"$bookmark/bookmark.md" &&
+		event_here "$self" "$about" | jq '{v: 1, made: ., continued: []}' >"$bookmark/metadata.json"
+} 2>/dev/null; then
+	rm -f "$bookmark/bookmark.md" "$bookmark/metadata.json"
+	rmdir "$bookmark"
+	stop "$bookmark couldn't be written. Tell the user."
 	exit 0
 fi
 
-printf 'Bookmarked. After /clear, or in a new session, paste:\n\nContinue from the bookmark %s\n' "$file"
+printf 'Bookmarked.%s After /clear, or in a new session, paste:\n\n/shingi:continue %s\n' "$unrecorded" "$bookmark"

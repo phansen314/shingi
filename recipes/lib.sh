@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# Shared by the recipes: refusals, version checks, task IDs. Sourced, never run.
+# Shared by the recipes: refusals, version checks, units, sessions, bookmark events, task
+# IDs. Sourced, never run.
 
 # refuse MESSAGE: the first line of everything a skill must not start work on.
 refuse() {
@@ -79,6 +80,43 @@ require_sesshin() {
 		"${say:-refuse}" "this needs sesshin v1.2.0 or later, and found $version. Tell the user."
 		return 1
 	fi
+}
+
+# home_folder PATH: the folder whose bookmarks/ a folder uses, as JSON, from koan folder
+# list's envelope on standard input: the nearest one at or above PATH that's marked as a
+# unit of work, or else PATH's own.
+home_folder() {
+	jq -c --arg path "$1" '
+		[.result.folders[] | .path as $p | select($path == $p or ($path | startswith($p + "/")))]
+		| sort_by(.path | length)
+		| (map(select(.extra.shingi.uow != null)) | last) // last'
+}
+
+# this_session: prints sesshin's record of the session this runs in, on one line; false,
+# printing nothing, without sesshin or outside a session. Call it after require_koan.
+this_session() {
+	local shown
+	say=: require_sesshin || return 1
+	shown=$(sesshin show self 2>/dev/null) || return 1
+	jq -ce '.result.session | select(.id and .session_id)' 2>/dev/null <<<"$shown"
+}
+
+# checkout: the git checkout the working directory is in, or else the directory itself.
+checkout() {
+	git rev-parse --show-toplevel 2>/dev/null || pwd -P
+}
+
+# event_here SESSION [ABOUT]: what a bookmark's metadata.json records when it's made or
+# continued, as JSON: when, where, and by which session and Claude Code process. SESSION is
+# what this_session printed, or null. ABOUT is the folder or task a made bookmark is about.
+event_here() {
+	jq -n --argjson self "$1" --arg about "${2:-}" \
+		--arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg checkout "$(checkout)" '
+		{at: $at}
+		+ (if $self == null then {} else
+			{session: $self.id, uuid: $self.session_id, pid: $self.pid, pid_started_at: $self.pid_started_at} end)
+		+ {checkout: $checkout}
+		+ (if $about == "" then {} else {about: $about} end)'
 }
 
 # task_id WORD: prints the ID in 42 or @42; false for anything else.
