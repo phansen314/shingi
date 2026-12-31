@@ -8,7 +8,7 @@
     {
       "name": "shingi",
       "source": "./",
-      "description": "Recipes that compose koan, sesshin and jq: claim a task or dispatch it to a new session with its notes loaded, scaffold units of work, add bound worktrees, find stale claims, and draw task graphs."
+      "description": "Recipes that compose koan, sesshin and jq: claim a task or dispatch it to a new session with its notes loaded, scaffold units of work, add bound worktrees, find stale claims, draw task graphs, and bookmark sessions."
     }
   ]
 }
