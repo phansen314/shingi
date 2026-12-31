@@ -11,7 +11,7 @@ mark() {
 
 # written: the path in the line to paste.
 written() {
-	sed -n 's/^Continue from the bookmark //p' <<<"$out"
+	sed -n 's|^/shingi:continue ||p' <<<"$out"
 }
 
 dir_of() {
@@ -41,16 +41,43 @@ has "In $HOME"
 has 'then wait for the user'
 has "$(printf '## Goal\n\nFix it.')"
 lacks 'task @'
+lacks 'folder @'
+lacks 'Session #'
+
+test_case "the session is recorded, when sesshin knows it"
+"$uow" research R-1 >/dev/null
+printf '%s\n' '{"ok":true,"result":{"session":{"id":12,"session_id":"0b6c5a3e-aaaa"}},"warnings":[]}' >"$HOME/show-out"
+mark /R-1 one
+exit_is 0
+lacks "isn't recorded"
+out=$(cat "$(written)")
+has 'Session #12 (0b6c5a3e-aaaa)'
+
+test_case "without sesshin, or outside a session, it's written, and says so"
+"$uow" research R-1 >/dev/null
+mark /R-1 one
+exit_is 0
+lacks 'NOT DONE'
+has "isn't recorded"
+[ -f "$(written)" ] || fail "nothing was written"
+only_tools jq koan git date mkdir wc tr sed
+mark /R-1 two
+has "isn't recorded"
+[ -f "$(written)" ] || fail "nothing was written"
 
 test_case "a phase, its task and the unit share one folder, and the task is named"
 "$uow" implementation ABC-123 >/dev/null
 id=$(task_in /ABC-123/research)
 mark /ABC-123/research one
 equals "$(dirname "$(written)")" "$(dir_of /ABC-123)/bookmarks"
+out=$(cat "$(written)")
+has " · folder @"
+has "(/ABC-123/research)"
 mark "@$id" two
 equals "$(dirname "$(written)")" "$(dir_of /ABC-123)/bookmarks"
 out=$(cat "$(written)")
 has "task @$id (/ABC-123/research)"
+lacks "folder @"
 equals "$(bookmarks)" 2
 
 test_case "in an epic, it goes in the nearest unit, not the epic"

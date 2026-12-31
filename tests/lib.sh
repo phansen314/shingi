@@ -14,6 +14,8 @@ stale=$repo/recipes/stale-claims/stale-claims.sh
 uow=$repo/recipes/uow/uow.sh
 # shellcheck disable=SC2034
 bookmark=$repo/recipes/bookmark/bookmark.sh
+# shellcheck disable=SC2034
+continue_sh=$repo/recipes/continue/continue.sh
 scratch=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$scratch"' EXIT
 real_path=$PATH
@@ -21,11 +23,12 @@ tests=0
 failures=0
 home_n=0
 
-# fresh: a new HOME with its own koan root, and nothing inherited.
+# fresh: a new HOME with its own koan root, and nothing inherited. The stub sesshin is
+# always first on PATH, so no test can reach your own sessions.
 fresh() {
 	home_n=$((home_n + 1))
 	export HOME=$scratch/home$home_n
-	export PATH=$real_path
+	export PATH=$repo/tests/stub:$real_path
 	unset SESSHIN_JOB
 	mkdir -p "$HOME"
 	cd "$HOME" || exit 1

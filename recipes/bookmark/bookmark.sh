@@ -60,6 +60,24 @@ if [ -z "$dir" ]; then
 	exit 0
 fi
 
+# What was given, when it's more than the unit itself: a unit's phases share one bookmarks/.
+unit=$(jq -r .ref <<<"$home")
+given=$(jq -r '.result.folder.ref // empty' <<<"$shown")
+if [ -n "$task" ]; then
+	within=" · task $task"
+elif [ "$given" != "$unit" ]; then
+	within=" · folder $given"
+else
+	within=
+fi
+
+session=
+unrecorded=" This session isn't recorded in it, since sesshin is missing or doesn't know the session."
+if self=$(this_session); then
+	session=$(jq -r '"Session #\(.id) (\(.session_id))"' <<<"$self")
+	unrecorded=
+fi
+
 place="In $(pwd -P)"
 if commit=$(git rev-parse --short HEAD 2>/dev/null); then
 	branch=$(git symbolic-ref --short -q HEAD) || branch="a detached HEAD"
@@ -80,7 +98,8 @@ if ! mkdir -p "$dir/bookmarks" 2>/dev/null || ! (
 	set -C
 	{
 		printf '# Bookmark: %s\n\n' "$name"
-		printf '%s · %s%s  \n%s\n\n' "$stamp" "$(jq -r .ref <<<"$home")" "${task:+ · task $task}" "$place"
+		printf '%s · %s%s  \n%s\n\n' "$stamp" "$unit" "$within" "$place${session:+  
+$session}"
 		printf 'Things may have moved since. Check the branch, the commit, any uncommitted changes and anything under Waiting on, say where things stand, then wait for the user.\n\n'
 		printf '%s\n' "$text"
 	} >"$file"
@@ -89,4 +108,4 @@ if ! mkdir -p "$dir/bookmarks" 2>/dev/null || ! (
 	exit 0
 fi
 
-printf 'Bookmarked. After /clear, or in a new session, paste:\n\nContinue from the bookmark %s\n' "$file"
+printf 'Bookmarked.%s After /clear, or in a new session, paste:\n\n/shingi:continue %s\n' "$unrecorded" "$file"

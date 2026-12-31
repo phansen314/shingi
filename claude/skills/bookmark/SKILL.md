@@ -26,7 +26,7 @@ Then write the text, about a page at most, under these headings, leaving out any
 - `## Waiting on`: a CI run, someone's review, a question the user hasn't answered.
 - `## Where to look`: files with line numbers, koan tasks, branches, PRs, commands that matter.
 
-Point to notes, specs and diffs rather than copying them. Leave out secrets, such as tokens and passwords. The script adds the time, folder, directory, branch, commit and number of uncommitted changes.
+Point to notes, specs and diffs rather than copying them. Leave out secrets, such as tokens and passwords. The script adds the time, folder, session, directory, branch, commit and number of uncommitted changes.
 
 Run this once, from the directory you're working in:
 
@@ -36,4 +36,4 @@ Run this once, from the directory you're working in:
 END-OF-BOOKMARK
 ```
 
-End your reply with the `Continue from the bookmark …` line it prints, exactly, in a code block of its own, for the user to copy. If the output begins with NOT DONE, do what it says instead. Then stop: don't go on with the work.
+End your reply with the `/shingi:continue …` line it prints, exactly, in a code block of its own, for the user to copy. If it says the session isn't recorded, say so in a few words first. If the output begins with NOT DONE, do what it says instead. Then stop: don't go on with the work.

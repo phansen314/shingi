@@ -81,6 +81,15 @@ require_sesshin() {
 	fi
 }
 
+# this_session: prints sesshin's record of the session this runs in, on one line; false,
+# printing nothing, without sesshin or outside a session. Call it after require_koan.
+this_session() {
+	local shown
+	say=: require_sesshin || return 1
+	shown=$(sesshin show self 2>/dev/null) || return 1
+	jq -ce '.result.session | select(.id and .session_id)' 2>/dev/null <<<"$shown"
+}
+
 # task_id WORD: prints the ID in 42 or @42; false for anything else.
 task_id() {
 	local id=${1#@}
