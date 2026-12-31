@@ -10,8 +10,24 @@ They'll clear this session, and a fresh one will go on from the bookmark with no
 
 Settle two things:
 
-- **Folder or task**, as a path or an ID: the one they named, or else the task or unit this session is working on, or else the folder that `koan where --here` gives. If none fits, ask, and wait. Any folder or task in the unit will do, since the script finds the unit.
+- **Folder or task**, as a path or an ID: the one they named, or else the task or unit this session is working on, or else the folder that `koan where --here` gives. If none fits, warn and stop, as below. Any folder or task in the unit will do, since the script finds the unit.
 - **Name:** theirs, or else two to four words you choose for where the work is, such as `login-fix-review`. Letters, digits and hyphens only.
+
+**If no folder or task fits,** because `koan where --here` finds none, or only koan's root, don't look any further, don't write the text, and don't run the script. Don't create a folder, pick one that only loosely fits, or suggest `koan bind`. Reply with just this, with the name filled in, then stop:
+
+> **Nothing was bookmarked: this work has no koan folder.** Don't clear this session yet.
+>
+> If you don't have a folder for it, create one. One shared folder does for one-offs, under any name, such as:
+>
+> ```sh
+> koan folder create /one-offs --title 'One-offs'
+> ```
+>
+> Then run this, with your folder's path:
+>
+> ```
+> /shingi:bookmark <folder> <name>
+> ```
 
 If you're a worker, because this session used /shingi:claim or went on from a bookmark that says so, begin the text with this line, since clearing the session loses that rule:
 

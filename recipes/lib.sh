@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared by the recipes: refusals, version checks, units, sessions, bookmark events, task
+# Shared by the recipes: refusals, version checks, units, sessions, bookmarks, task
 # IDs. Sourced, never run.
 
 # refuse MESSAGE: the first line of everything a skill must not start work on.
@@ -117,6 +117,40 @@ event_here() {
 			{session: $self.id, uuid: $self.session_id, pid: $self.pid, pid_started_at: $self.pid_started_at} end)
 		+ {checkout: $checkout}
 		+ (if $about == "" then {} else {about: $about} end)'
+}
+
+# list_bookmarks FOLDERS: every bookmark in koan's tree, newest first, as a JSON array.
+# FOLDERS is koan folder list's envelope, with path, ref and dir. Each is read from its
+# directory's name and its metadata.json. A directory whose metadata.json isn't as
+# bookmark.sh wrote it is skipped.
+#
+# It's waiting when it hasn't been continued, and its session made no newer one in the unit.
+list_bookmarks() {
+	local dir file data
+	# Each file is read on its own, so that one cut short can't spoil the next. The two
+	# separators can't appear in JSON.
+	while IFS= read -r dir; do
+		for file in "$dir"/bookmarks/*/metadata.json; do
+			[ -f "$file" ] && [ -r "$file" ] || continue
+			IFS= read -r -d '' data <"$file"
+			printf '%s\037%s\036' "$file" "$data"
+		done
+	done < <(jq -r '.result.folders[].dir // empty' <<<"$1") |
+		jq -Rsc --slurpfile folders <(printf '%s\n' "$1") '
+			($folders[0].result.folders | map({key: .dir, value: .}) | from_entries) as $by_dir
+			| split("\u001e")[:-1]
+			| map(
+				split("\u001f") as [$path, $text]
+				| ($path | capture("^(?<path>(?<dir>.*)/bookmarks/(?<stamp>[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4})-(?<name>[^/]+))/metadata\\.json$")?) as $file
+				| ($text | fromjson? | select((.made | type) == "object" and (.continued | type) == "array")) as $data
+				| $by_dir[$file.dir] as $unit
+				| {
+					path: $file.path, name: $file.name, stamp: $file.stamp, unit: $unit.path, ref: $unit.ref,
+					about: $data.made.about, made: $data.made, continued: $data.continued
+				})
+			| sort_by(.made.at, .path) | reverse
+			| (group_by([.made.uuid // .path, .unit]) | map({key: (max_by(.made.at, .path) | .path), value: true}) | from_entries) as $newest
+			| map(.waiting = (.continued == [] and $newest[.path] == true))'
 }
 
 # task_id WORD: prints the ID in 42 or @42; false for anything else.

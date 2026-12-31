@@ -23,44 +23,23 @@ if ! folders=$(koan folder list --limit null --fields path,ref,extra,dir 2>/dev/
 	exit 0
 fi
 
-files=()
-while IFS= read -r dir; do
-	for file in "$dir"/bookmarks/*/metadata.json; do
-		[ ! -f "$file" ] || files+=("$file")
-	done
-done < <(jq -r '.result.folders[].dir // empty' <<<"$folders")
-if [ "${#files[@]}" -eq 0 ]; then
+listed=$(list_bookmarks "$folders")
+if [ "$listed" = '[]' ]; then
 	stop "there are no bookmarks in koan's tree. Tell the user: /shingi:bookmark writes one."
 	exit 0
 fi
 
 now=$(date +%Y-%m-%d-%H%M)
 
-# Every bookmark, newest first, read from its directory's name and its metadata.json. A
-# directory whose metadata.json isn't as bookmark.sh wrote it is skipped.
-#
-# It's waiting when it hasn't been continued, and its session made no newer one in the unit.
-bookmarks=$(jq -Rnc --arg now "$now" --slurpfile folders <(printf '%s\n' "$folders") '
+# The same, with each one's age, and what its making recorded beside the rest.
+bookmarks=$(jq -c --arg now "$now" '
 	def minutes: strptime("%Y-%m-%d-%H%M") | mktime / 60 | floor;
 	def count($n; $unit): "\($n) \($unit)\(if $n == 1 then "" else "s" end) old";
 	def age: (($now | minutes) - minutes) as $m
 		| if $m < 60 then count([$m, 0] | max; "minute")
 			elif $m < 2880 then count($m / 60 | floor; "hour")
 			else count($m / 1440 | floor; "day") end;
-	($folders[0].result.folders | map({key: .dir, value: .}) | from_entries) as $by_dir
-	| reduce inputs as $line ({}; .[input_filename] += $line + "\n")
-	| to_entries
-	| map(
-		(.key | capture("^(?<path>(?<dir>.*)/bookmarks/(?<stamp>[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4})-(?<name>[^/]+))/metadata\\.json$")?) as $file
-		| (.value | fromjson? | select((.made | type) == "object" and (.continued | type) == "array")) as $data
-		| $by_dir[$file.dir] as $unit
-		| $data.made + {
-			path: $file.path, name: $file.name, stamp: $file.stamp, age: ($file.stamp | age),
-			unit: $unit.path, ref: $unit.ref, continued: $data.continued
-		})
-	| sort_by(.at, .path) | reverse
-	| (group_by([.uuid // .path, .unit]) | map({key: (max_by(.at, .path) | .path), value: true}) | from_entries) as $newest
-	| map(.waiting = (.continued == [] and $newest[.path] == true))' "${files[@]}")
+	map(.made + del(.made) + {age: (.stamp | age)})' <<<"$listed")
 if [ -z "$bookmarks" ]; then
 	stop "the bookmarks couldn't be read. Tell the user."
 	exit 0
