@@ -13,16 +13,20 @@ Settle two things:
 - **Folder or task**, as a path or an ID: the one they named, or else the task or unit this session is working on, or else the folder that `koan where --here` gives. If none fits, ask, and wait. Any folder or task in the unit will do, since the script finds the unit.
 - **Name:** theirs, or else two to four words you choose for where the work is, such as `login-fix-review`. Letters, digits and hyphens only.
 
+If you're a worker, because this session used /shingi:claim or went on from a bookmark that says so, begin the text with this line, since clearing the session loses that rule:
+
+> This session is a worker on @<id>: keep that task's notes up to date, change nothing else in koan (/shingi:graph and /shingi:bookmark are fine), and never run `koan complete` or `koan unclaim`. When it's done, or you stop early, report it, with any follow-ups, to the coordinator session or the user.
+
 Then write the text, about a page at most, under these headings, leaving out any that would be empty:
 
 - `## Goal`: what the user is after.
 - `## Where things stand`: what's done, and what's half done. Say what you haven't verified.
 - `## Next step`: the very next thing to do, exact enough to act on.
-- `## Decisions`: what was settled and why, what was ruled out, and what the user asked for or corrected along the way.
+- `## Decisions`: what was settled and why, what was ruled out, and what the user asked for or corrected along the way. Mark any that aren't in the spec or the task's notes "not in the notes yet", since later phases read those and never bookmarks.
 - `## Waiting on`: a CI run, someone's review, a question the user hasn't answered.
 - `## Where to look`: files with line numbers, koan tasks, branches, PRs, commands that matter.
 
-Point to notes, specs and diffs rather than copying them. Leave out secrets, such as tokens and passwords. The script adds the time, folder, directory, branch and commit.
+Point to notes, specs and diffs rather than copying them. Leave out secrets, such as tokens and passwords. The script adds the time, folder, directory, branch, commit and number of uncommitted changes.
 
 Run this once, from the directory you're working in:
 

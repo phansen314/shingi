@@ -33,7 +33,7 @@ case $text in
 esac
 
 if ! shown=$(koan show "$target" 2>/dev/null); then
-	stop "koan has no folder or task $target. Tell the user; nothing was written."
+	stop "koan couldn't show $target. Tell the user, quoting koan's message; nothing was written."
 	printf '%s\n' "$shown"
 	exit 0
 fi
@@ -64,6 +64,8 @@ place="In $(pwd -P)"
 if commit=$(git rev-parse --short HEAD 2>/dev/null); then
 	branch=$(git symbolic-ref --short -q HEAD) || branch="a detached HEAD"
 	place="$place, on $branch at $commit"
+	changes=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+	[ "$changes" -eq 0 ] || place="$place, with uncommitted changes ($changes in git status)"
 fi
 
 stamp=$(date +%Y-%m-%d-%H%M)
@@ -79,7 +81,7 @@ if ! mkdir -p "$dir/bookmarks" 2>/dev/null || ! (
 	{
 		printf '# Bookmark: %s\n\n' "$name"
 		printf '%s · %s%s  \n%s\n\n' "$stamp" "$(jq -r .ref <<<"$home")" "${task:+ · task $task}" "$place"
-		printf 'Things may have moved since. Check the branch, the commit and anything under Waiting on, say where things stand, then wait for the user.\n\n'
+		printf 'Things may have moved since. Check the branch, the commit, any uncommitted changes and anything under Waiting on, say where things stand, then wait for the user.\n\n'
 		printf '%s\n' "$text"
 	} >"$file"
 ) 2>/dev/null; then

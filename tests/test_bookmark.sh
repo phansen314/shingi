@@ -84,10 +84,17 @@ git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one
 mark /R-1 one
 out=$(cat "$(written)")
 has "In $HOME/repo, on main at $(git rev-parse --short HEAD)"
+lacks 'with uncommitted'
 git checkout -q --detach
 mark /R-1 two
 out=$(cat "$(written)")
 has "In $HOME/repo, on a detached HEAD at $(git rev-parse --short HEAD)"
+: >staged
+git add staged
+: >untracked
+mark /R-1 three
+out=$(cat "$(written)")
+has "at $(git rev-parse --short HEAD), with uncommitted changes (2 in git status)"
 
 test_case "changes nothing in koan"
 "$uow" implementation ABC-123 >/dev/null
@@ -125,6 +132,7 @@ mark /R-1 blank '  '
 stopped
 mark /nope one
 stopped
+has "koan couldn't show /nope"
 has '"ok":false'
 mark "$(new_task loose)" one
 stopped

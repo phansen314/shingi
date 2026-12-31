@@ -17,10 +17,10 @@ Bookmarks are in `~/koan-root`, outside your repository, so Claude Code may ask 
 
 **Where it goes:** `bookmarks/<YYYY-MM-DD-HHMM>-<name>-bookmark.md`, in local time, in the directory of the **nearest** unit of work at or above the folder or task, so all of a unit's phases share one `bookmarks/`. In an epic, that's the unit's folder, not the epic's. Outside any unit, it's the folder itself.
 
-**What's in it:** the script writes the name, time, folder and task, working directory, and git branch and commit, and what to do on reading it. The session writes the rest: the goal, where things stand, the next step, decisions, what's being waited on, and where to look.
+**What's in it:** the script writes the name, time, folder and task, working directory, git branch and commit, and how many uncommitted changes there are, if any, and what to do on reading it. The session writes the rest: the goal, where things stand, the next step, decisions, what's being waited on, and where to look. If it's a worker, it says so first, with the rules a worker keeps, and it marks decisions that aren't in the spec or the task's notes yet.
 
-**Needs:** koan v0.14.0 or later, and `jq`. `git` for the branch and commit, if the directory is in a repository.
+**Needs:** koan v0.14.0 or later, and `jq`. `git` for the branch, commit and uncommitted changes, if the directory is in a repository.
 
 **Reads:** the folder or task, and each folder's `extra.shingi.uow`. **Writes:** the one file, which koan keeps as the folder's material. Nothing in koan's database. Nothing removes old bookmarks: delete them as you like.
 
-**Refuses**, with a first line beginning `NOT DONE:` and exit 0, when the name holds anything but letters, digits and hyphens, the text is empty or blank, koan has no such folder or task, it's koan's root or a task in it, the file already exists, or it can't be written. Nothing is written then. Bad usage exits 2.
+**Refuses**, with a first line beginning `NOT DONE:` and exit 0, when the name holds anything but letters, digits and hyphens, the text is empty or blank, koan can't show the folder or task, it's koan's root or a task in it, the file already exists, or it can't be written. Nothing is written then. Bad usage exits 2.
