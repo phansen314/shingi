@@ -12,6 +12,8 @@ worktree=$repo/recipes/worktree/worktree.sh
 stale=$repo/recipes/stale-claims/stale-claims.sh
 # shellcheck disable=SC2034
 uow=$repo/recipes/uow/uow.sh
+# shellcheck disable=SC2034
+bookmark=$repo/recipes/bookmark/bookmark.sh
 scratch=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$scratch"' EXIT
 real_path=$PATH

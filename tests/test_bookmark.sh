@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -uo pipefail
+# shellcheck source=tests/lib.sh
+. "$(dirname "$0")/lib.sh"
+
+# mark TARGET NAME [TEXT]: runs the recipe with TEXT on standard input.
+mark() {
+	out=$(printf '%s\n' "${3-## Next step}" | "$bookmark" "$1" "$2" 2>&1)
+	rc=$?
+}
+
+# written: the path in the line to paste.
+written() {
+	sed -n 's/^Continue from the bookmark //p' <<<"$out"
+}
+
+dir_of() {
+	koan show "$1" | jq -r .result.folder.dir
+}
+
+# bookmarks: how many there are, anywhere in the koan root.
+bookmarks() {
+	find "$HOME/koan-root" -path '*/bookmarks/*' -type f | wc -l | tr -d ' '
+}
+
+task_in() {
+	koan task list "$1" --direct --fields gate --limit null | jq -r '[.result.tasks[] | select(.gate == null)][0].id'
+}
+
+test_case "writes a timestamped, named file in the unit's bookmarks, and the line to paste"
+"$uow" implementation ABC-123 >/dev/null
+mark /ABC-123 login-fix "$(printf '## Goal\n\nFix it.')"
+exit_is 0
+lacks 'NOT DONE'
+file=$(written)
+[[ $file =~ ^"$(dir_of /ABC-123)"/bookmarks/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-login-fix-bookmark\.md$ ]] || fail "unexpected path $file"
+out=$(cat "$file")
+has '# Bookmark: login-fix'
+has '(/ABC-123)'
+has "In $HOME"
+has 'then wait for the user'
+has "$(printf '## Goal\n\nFix it.')"
+lacks 'task @'
+
+test_case "a phase, its task and the unit share one folder, and the task is named"
+"$uow" implementation ABC-123 >/dev/null
+id=$(task_in /ABC-123/research)
+mark /ABC-123/research one
+equals "$(dirname "$(written)")" "$(dir_of /ABC-123)/bookmarks"
+mark "@$id" two
+equals "$(dirname "$(written)")" "$(dir_of /ABC-123)/bookmarks"
+out=$(cat "$(written)")
+has "task @$id (/ABC-123/research)"
+equals "$(bookmarks)" 2
+
+test_case "in an epic, it goes in the nearest unit, not the epic"
+"$uow" epic PAY-1 >/dev/null
+"$uow" implementation ABC-123 --in /PAY-1 >/dev/null
+mark /PAY-1/ABC-123/spec one
+equals "$(dirname "$(written)")" "$(dir_of /PAY-1/ABC-123)/bookmarks"
+mark /PAY-1 two
+equals "$(dirname "$(written)")" "$(dir_of /PAY-1)/bookmarks"
+
+test_case "outside any unit, it goes in the folder itself"
+koan folder create /work/api --parents >/dev/null 2>&1 || { koan folder create /work >/dev/null; koan folder create /work/api >/dev/null; }
+mark /work/api one
+exit_is 0
+equals "$(dirname "$(written)")" "$(dir_of /work/api)/bookmarks"
+
+test_case "the text is kept as it is, shell characters and all"
+"$uow" research R-1 >/dev/null
+# shellcheck disable=SC2016 # literal on purpose
+text='It'\''s `$HOME` and $(date), 100% \n "quoted"'
+mark /R-1 raw "$text"
+out=$(cat "$(written)")
+has "$text"
+
+test_case "says the git branch and commit, when there is one"
+"$uow" research R-1 >/dev/null
+mkdir repo
+cd repo || exit 1
+git init -q -b main .
+git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one
+mark /R-1 one
+out=$(cat "$(written)")
+has "In $HOME/repo, on main at $(git rev-parse --short HEAD)"
+git checkout -q --detach
+mark /R-1 two
+out=$(cat "$(written)")
+has "In $HOME/repo, on a detached HEAD at $(git rev-parse --short HEAD)"
+
+test_case "changes nothing in koan"
+"$uow" implementation ABC-123 >/dev/null
+before=$(koan export /ABC-123)
+mark /ABC-123 one
+equals "$(koan export /ABC-123)" "$before"
+
+test_case "an existing file refuses, and is left as it was"
+"$uow" research R-1 >/dev/null
+mkdir -p "$scratch/clock"
+printf '#!/bin/sh\necho 2026-12-30-1615\n' >"$scratch/clock/date"
+chmod +x "$scratch/clock/date"
+export PATH=$scratch/clock:$PATH
+mark /R-1 same first
+exit_is 0
+file=$(written)
+equals "$(basename "$file")" 2026-12-30-1615-same-bookmark.md
+mark /R-1 same second
+stopped
+has 'already exists'
+out=$(cat "$file")
+has first
+lacks second
+
+test_case "bad names, empty text and unknown places refuse, and write nothing"
+"$uow" research R-1 >/dev/null
+for name in a/b ../x 'a b' a.b ''; do
+	mark /R-1 "$name"
+	stopped
+done
+mark /R-1 empty ''
+stopped
+has 'empty'
+mark /R-1 blank '  '
+stopped
+mark /nope one
+stopped
+has '"ok":false'
+mark "$(new_task loose)" one
+stopped
+mark / one
+stopped
+equals "$(bookmarks)" 0
+
+test_case "a folder that can't be written to refuses"
+"$uow" research R-1 >/dev/null
+: >"$(dir_of /R-1)/bookmarks"
+mark /R-1 one
+stopped
+has "couldn't"
+
+test_case "koan missing"
+only_tools jq
+mark /R-1 one
+stopped
+has "koan isn't on PATH"
+
+test_case "bad usage exits 2"
+run "$bookmark"
+exit_is 2
+run "$bookmark" /R-1
+exit_is 2
+run "$bookmark" /R-1 one two
+exit_is 2
+
+finish
