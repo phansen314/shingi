@@ -30,7 +30,7 @@ sesshin spawn --job koan-42 --cwd <its directory> --prompt '/shingi:continue <pa
 
 **`bookmark.md`** is what the next session reads, and you can too. The script writes a heading: the name, time, unit, the folder or task given, working directory, git branch and commit, how many uncommitted changes there are, if any, and what to do on reading it. The session writes the text: the goal, where things stand, the next step, decisions, what's being waited on, and where to look. If it's a worker, it says so first, with the rules a worker keeps. If it's the coordinator, it says that, and lists the workers it's waiting on. It marks decisions that aren't in the spec or the task's notes yet.
 
-**`metadata.json`** is what the scripts read. `made` is written here, and [`continue`](../continue/README.md) adds to `continued` each time it loads the bookmark:
+**`metadata.json`** is what the scripts read. `made` is written here, and [`continue`](../continue/README.md) adds to `continued` each time it loads the bookmark. [`bookmarks`](../bookmarks/README.md) lists them all, for other programs:
 
 ```json
 {

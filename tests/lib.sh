@@ -16,6 +16,8 @@ uow=$repo/recipes/uow/uow.sh
 bookmark=$repo/recipes/bookmark/bookmark.sh
 # shellcheck disable=SC2034
 continue_sh=$repo/recipes/continue/continue.sh
+# shellcheck disable=SC2034
+bookmarks_sh=$repo/recipes/bookmarks/bookmarks.sh
 scratch=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$scratch"' EXIT
 real_path=$PATH

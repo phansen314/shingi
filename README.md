@@ -16,6 +16,7 @@ Linux and macOS only.
 | [`/shingi:uow <type> <key> [--in <epic>] [title]`](recipes/uow/README.md) | Scaffold a unit of work, marked with its type: an `implementation` (setup, research, spec, implementation, review and cleanup phases, in order), a `research` (scope, investigate, write up), or an `epic` that holds other units. | koan |
 | [`/shingi:bookmark [folder or task] [name]`](recipes/bookmark/README.md) | Write down where this session is, in the unit of work's `bookmarks/` material, and get a line to paste after `/clear` to go on from there. A session may run it when you ask for a bookmark. | koan; sesshin if you have it |
 | [`/shingi:continue [name, unit or path]`](recipes/continue/README.md) | Go on from a bookmark: load it, by default the one the session you just cleared made or the one waiting here, check whether things have moved, say where they stand, and wait. | koan; sesshin if you have it |
+| [`recipes/bookmarks/bookmarks.sh`](recipes/bookmarks/README.md) | List every bookmark as JSON, for other programs. It has no skill. | koan |
 
 Every recipe needs `jq`. koan must be v0.14.0 or later, and sesshin v1.2.0 or later. Each recipe's README says what it reads and writes.
 

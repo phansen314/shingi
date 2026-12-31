@@ -10,6 +10,8 @@ Go on from a bookmark that [`bookmark`](../bookmark/README.md) wrote, usually ri
 recipes/continue/continue.sh [name, unit or path]                  # the script, which prints the bookmark, or a list
 ```
 
+For every bookmark as JSON, for a program to read, use [`bookmarks`](../bookmarks/README.md).
+
 **Which bookmark:** the first of these that applies. It always says which one it loaded, how old it is and why.
 
 1. **A path:** that bookmark's directory, which must be in koan's tree.

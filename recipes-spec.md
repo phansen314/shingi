@@ -1,6 +1,6 @@
 # Feature: shingi as a repo of recipes
 
-**Status:** `claim`, `dispatch`, `worktree`, `stale-claims`, `uow`, `graph`, `bookmark` and `continue` are built. The Python tool is removed. Written against shingi `main` at v0.4.0, koan v0.14.0 and sesshin 1.2.1.
+**Status:** `claim`, `dispatch`, `worktree`, `stale-claims`, `uow`, `graph`, `bookmark`, `continue` and `bookmarks` are built. The Python tool is removed. Written against shingi `main` at v0.4.0, koan v0.14.0 and sesshin 1.2.1.
 
 ## Summary
 
@@ -13,7 +13,8 @@ shingi stops being a CLI and becomes a small repo of **recipes**: scripts, with 
 - `/shingi:uow <type> <key> [--in <epic>] [title]`: scaffold a unit of work of type `implementation`, `research` or `epic`, marked with its type, with the type's tasks in order;
 - `/shingi:graph [--hide-complete] [folder or task]`: draw the task graph of the outermost unit of work above it, as a `.dot` and `.png` in the unit's `graphs/` material;
 - `/shingi:bookmark [folder or task] [name]`: write down where this session is, in the unit's `bookmarks/` material, to go on from after `/clear`;
-- `/shingi:continue [name, unit or path]`: load a bookmark into this session, check whether things have moved, and wait.
+- `/shingi:continue [name, unit or path]`: load a bookmark into this session, check whether things have moved, and wait;
+- `bookmarks`: list every bookmark as JSON, for other programs. It has no skill.
 
 ## Why
 
@@ -29,7 +30,7 @@ shingi stops being a CLI and becomes a small repo of **recipes**: scripts, with 
 3. **shingi owns the links it makes.** Following "one program, one namespace", a recipe that ties a claim to a session writes under `shingi`: `{"shingi":{"job":"koan-42"}}` on the koan claim. Never a `sesshin` key in koan, or a `koan` key in sesshin. A link no recipe reads isn't written, unless it's data for the user to read back: `uow` marks each unit's folder with `{"shingi":{"uow":{"type":…,"v":1}}}`, so finished work can be studied by type.
 4. **Skills wrap scripts, never the reverse.** A skill is a one-line `!` call to its recipe's script plus a few sentences telling the session what to do with the output. The exceptions are `bookmark`, `dispatch`, `graph`, `uow` and `worktree`, whose skills may need to ask the user something first, which a `!` call can't wait for; `continue` is a `!` call that asks only when its script prints `CHOOSE:`, and then runs it again with the answer. The others' text has the session settle the script's arguments from what the user said and the conversation, using koan's reads to find a folder, ask for what's still missing (`bookmark` warns and stops instead), and then run the script once. The session never runs a write itself, so the script stays the only thing that changes anything, and its checks still apply. A person, a cron job or another harness can run the same script without Claude Code.
 5. **Every recipe states what it needs and what it writes:** the tools and minimum versions, and every `extra` key it reads or writes. Its script checks the versions first, and names the missing tool plainly.
-6. **Scripts tell, they don't abort.** A skill's `!` command aborts the whole invocation on a non-zero exit. So a script that runs from a skill exits 0 when koan or sesshin refuses, and prints what happened. A refusal's first line begins `DON'T START:`, which is what the skills look for, or `NOT DONE:` in a recipe that starts no work. A non-zero exit is kept for the script's own bugs and bad usage.
+6. **Scripts tell, they don't abort.** A skill's `!` command aborts the whole invocation on a non-zero exit. So a script that runs from a skill exits 0 when koan or sesshin refuses, and prints what happened. A refusal's first line begins `DON'T START:`, which is what the skills look for, or `NOT DONE:` in a recipe that starts no work. A non-zero exit is kept for the script's own bugs and bad usage. A recipe that only programs run, such as `bookmarks`, has no invocation to abort, and its caller parses what it prints: on a failure it prints `{"ok":false,"error":{"message":…}}` and exits 1.
 7. **Shell and `jq` only.** POSIX tools, bash, and `jq`. Every script passes shellcheck.
 8. **Workers don't complete.** koan describes the work, and the user manages it from a coordinator session. A session using `claim`, dispatched or not, is a worker: it edits its task's notes and reports. The coordinator or the user runs `koan complete`, which breaks Claude's auto mode classifier when a session's working directory is a worktree.
 
@@ -39,7 +40,7 @@ shingi stops being a CLI and becomes a small repo of **recipes**: scripts, with 
 README.md                         what shingi is, the recipes, what each needs; a History note
 recipes-spec.md                   this doc
 recipes/
-  lib.sh                          shared: refusals, version checks, units, sessions, bookmark events, task IDs
+  lib.sh                          shared: refusals, version checks, units, sessions, bookmarks, task IDs
   claim/     README.md  claim.sh
   dispatch/  README.md  dispatch.sh
   worktree/  README.md  worktree.sh
@@ -48,6 +49,7 @@ recipes/
   uow/       README.md  uow.sh
   bookmark/  README.md  bookmark.sh
   continue/  README.md  continue.sh
+  bookmarks/  README.md  bookmarks.sh
 claude/skills/
   claim/SKILL.md                  → /shingi:claim <task> [--start]
   dispatch/SKILL.md               → /shingi:dispatch <task> [--start] [dir]
@@ -145,6 +147,7 @@ Scripts find `lib.sh` and each other from their own path: Claude Code fills `${C
   - `uow`: what each type makes and its `extra`, the phases or tasks opening one at a time, each phase task's notes, the notes' commands finding the spec, the findings and a spike's, with the task open and complete, in and out of an epic, the notes naming the gates by the unit's path, a task joined later, units in an epic and an epic in an epic, each refusal making nothing, and a refused edge saying what's left.
   - `bookmark`: its path, name and contents, its metadata with and without a session, shell characters in the text kept as they are, the nearest unit chosen from a phase, a task, and a unit in an epic, a folder outside any unit, a second bookmark beside the first, nothing changed in koan's database, the advice for koan's root and for a folder that doesn't exist, and each refusal writing nothing.
   - `continue`: a path, a unit, a phase in it and one with none, names exact, partial, ambiguous, in two units and used by two sessions, one, several and none waiting here, by unit and by checkout, a live session's, one already continued, one its session replaced, pruned sessions, the process's last bookmark after `/clear` once, twice and with no new bookmark, a reused PID, what it prints and marks, metadata that isn't as written, another checkout, sesshin missing, and each refusal changing nothing.
+  - `bookmarks`: none, several in order and in several units, waiting and not, continued more than once, made without sesshin, metadata that's broken, cut short or can't be opened, the same `waiting` as `continue`, nothing changed, and each failure as JSON.
   - Every script that a skill runs exits 0 on every refusal, and prints the refused tool's envelope.
 - **shellcheck** on every script, in CI.
 - CI on Linux and macOS, reusing today's workflow's action pins.
@@ -211,6 +214,7 @@ Each recipe's README states its usage, needs and writes in full.
   - **With nothing given,** it takes the bookmark this process's earlier sessions made or continued last. If it's waiting, it's loaded; if not, it's listed first, before those waiting, and never passed over for older work. If the process has none, the one waiting here is loaded, unless its session is still live, since that session will want it. Several are listed. With none waiting here, those waiting elsewhere are listed, or else the latest of all.
   - **It never picks silently between sessions,** except by this process's own history. A list has at most 10, with labels that differ, ready for a menu, and listing marks nothing.
   - **Skill:** a `!` call, going by the first line: `CHOOSE:` has the session show the first four with AskUserQuestion, exactly as printed, and run the script with the answer; `BOOKMARK:` has the session compare the bookmark with how things are now, in the directory the bookmark names, say where they stand, and wait; `NOT DONE:` is reported. Only the user invokes it, as with `claim`. The script prints the file, so no `Read` permission is needed.
+- **bookmarks:** every bookmark, as an envelope with `.result.bookmarks`, newest first, for other programs. It has no skill, since `continue` is how the user picks one. The list, and what waiting means, are `lib.sh`'s, shared with `continue`, so the two can't disagree. It only reads, and needs no sesshin, so it doesn't say whether a bookmark's session is still live: a caller that has sesshin can match `made.uuid`. A program may run it every few seconds, so it starts few processes, however many bookmarks there are. Its failures are JSON too (principle 6). One whose metadata can't be read is left out.
 
 **Later, for bookmark:** pruning old ones, if real use wants it.
 
