@@ -23,7 +23,7 @@ The skills are for you to invoke, so nothing starts work on its own. The excepti
 
 koan describes the work, and you manage it from a coordinator session. Sessions using `/shingi:claim`, dispatched or not, are workers: they report when they're done, and the coordinator or you run `koan complete`. Workers mustn't run it, because it breaks Claude's auto mode classifier when the session's working directory is a worktree.
 
-`/shingi:bookmark`, `/shingi:dispatch`, `/shingi:graph`, `/shingi:uow` and `/shingi:worktree` take plain words as well as exact arguments: the session settles the arguments, asks for what's missing, and runs the script once. `/shingi:continue` runs its script straight away, and asks you only when it can't tell which bookmark you mean. Each skill pre-approves its own script, but only in the turn it was invoked in. If the session asks you something first, the script runs in the next turn and goes through Claude Code's usual permission check: auto mode allows it, and otherwise Claude Code asks.
+`/shingi:bookmark`, `/shingi:dispatch`, `/shingi:graph`, `/shingi:uow` and `/shingi:worktree` take plain words as well as exact arguments: the session settles the arguments, asks for what's missing, and runs the script once. `/shingi:continue` runs its script straight away, and asks you only when it can't tell which bookmark you mean. Each skill pre-approves its own script, but only in the turn it was invoked in. If the session asks you something in text first, the script runs in the next turn and goes through Claude Code's usual permission check: auto mode allows it, and otherwise Claude Code asks.
 
 ## Install
 

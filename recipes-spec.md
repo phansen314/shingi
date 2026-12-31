@@ -165,6 +165,12 @@ Checked on Claude Code 2.1.318 with a throwaway plugin:
 4. **`SESSHIN_JOB`** reaches a `!` command. `CLAUDE_PLUGIN_ROOT` doesn't.
 5. **Output over about 30,000 characters** reaches the model as a 2KB preview and a path, which is why `claim --start` has a limit.
 
+Checked on Claude Code 2.1.358, with `continue` in a real session in the default permission mode:
+
+6. **`sesshin show self` works from a `!` command,** and after `/clear` it gives the new session.
+7. **`allowed-tools` still holds after AskUserQuestion,** since the answer comes in the same turn. A question asked in text ends the turn, and the approval with it.
+8. **A file the script prints needs no `Read` permission.**
+
 Not yet seen: `allowed-tools` approving the `dispatch` script when the session runs it, rather than a `!` command, a real `sesshin spawn`, Claude's workspace-trust dialog in front of the first prompt, and the plugin installed from the marketplace rather than `--plugin-dir`. The end-to-end check under **Done when** covers them.
 
 ## Build order
