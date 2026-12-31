@@ -31,14 +31,20 @@ Each task is joined to its phase, and each phase's start gate waits on the previ
 The other tasks start with notes too, short prompts to fill in:
 
 - **Research** records findings, not decisions. Code from a PoC is thrown away.
-- **Spec** turns the findings into decisions, which you make: what changes, what must not, why, and how we'll know it works. The phase is always there, but two or three lines is enough for a trivial change. If a question needs a PoC, add a spike task to the phase that blocks the spec: `koan task create 'Try X' --folder /ABC-123/spec --join /ABC-123/spec`, then `koan block <spec task> --blocked-by <spike>`.
+- **Spec** turns the findings into decisions, which you make: what changes, what must not, why, and how we'll know it works. The phase is always there, but two or three lines is enough for a trivial change. If a question needs a PoC, add a spike task to the phase that blocks the spec, with notes to start from. Inside an epic, use the unit's whole path, such as `/PAY-1/ABC-123/spec`:
+
+  ```sh
+  koan task create 'Try X' --folder /ABC-123/spec --join /ABC-123/spec --blocks <spec task> \
+    --notes "Question: does X do Y? Throw the code away, and keep it outside the unit's worktree. Record the findings here."
+  ```
+
 - **Implement** builds only what the spec says, tests first, with the docs changes it names.
-- **Review** checks the change against the spec.
+- **Review** checks the change against the spec, and reports decisions made during the build. You or the coordinator add those to the spec before completing `/ABC-123/review.done`, since clean up reads only the spec.
 - **Clean up** checks that lasting decisions reached the code repo's docs, and removes PoC leftovers.
 
-The spec is written in the `Spec ABC-123` task's own notes. The later tasks' notes give a command that lists the spec phase's tasks, and the spec's notes give one for the research phase's. The commands use the unit's path, so they stop working if the unit is moved or renamed.
+The spec is written in the `Spec ABC-123` task's own notes. The later tasks' notes give a command that lists the spec phase's tasks, and the spec's notes give one for the research phase's and one for any spikes beside it. The commands use the unit's path, so they stop working if the unit is moved or renamed.
 
-**Before the implementation:** completing `/ABC-123/implementation.start` means you have read the spec, own its decisions, and have left no open questions. A session completes it only when you say so. This is a convention, and nothing enforces it.
+**Before the implementation:** completing `/ABC-123/implementation.start` means you have read the spec, own its decisions, and have left no open questions. A session completes it only when you say so, and the spec's notes have its worker remind you in its report. This is a convention, and nothing enforces it.
 
 Outside an epic, the unit's folder has no gates of its own, since nothing joins the phases to it: the first gate is `/ABC-123/setup.start`, and the unit is done when `/ABC-123/cleanup` is. Inside an epic, the phases are joined to the unit, so it has `.start` and `.done` gates that enclose them.
 

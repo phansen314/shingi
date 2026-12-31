@@ -28,11 +28,12 @@ own_task() {
 		jq -r --arg title "$2" '.result.tasks[] | select(.title == $title) | .id'
 }
 
-# listed_by ID: what the read command in a task's notes prints, run as written.
+# listed_by ID PHASE: what the command in a task's notes that lists PHASE prints,
+# run as written.
 listed_by() {
 	local command
-	command=$(notes_of "$1" | sed -n 's/^ *\(koan task list .*\)$/\1/p')
-	[ -n "$command" ] || fail "no read command in the notes of @$1"
+	command=$(notes_of "$1" | sed -n "s/^ *\(koan task list [^ ]*\/$2 .*\)\$/\1/p")
+	[ -n "$command" ] || fail "no command listing $2 in the notes of @$1"
 	bash -c "$command"
 }
 
@@ -84,6 +85,9 @@ out=$(notes_of "$(phase_task spec)")
 has 'Read the research findings first'
 has 'The user makes the decisions'
 has 'spike task'
+has 'the question to answer'
+has "kept outside the unit's worktree"
+has 'record the findings there'
 for heading in 'What changes' 'What must not change' 'Decisions and why' 'Open questions' "How we'll know it works"; do
 	has "## $heading"
 done
@@ -96,6 +100,8 @@ out=$(notes_of "$(phase_task review)")
 has 'against the spec, not only for code quality'
 has "## Behaviour the spec doesn't have"
 has '## Spec statements with no test'
+has '## Decisions made during the build that should go back into the spec'
+has 'Clean up reads only the spec'
 out=$(notes_of "$(phase_task cleanup)")
 has 'lasting decisions reached'
 has 'Remove any PoC leftovers'
@@ -107,8 +113,8 @@ test_case "the notes' commands find the spec and the findings, in and out of an 
 for unit in /ABC-123 /PAY-1/ABC-123; do
 	spec=$(own_task "$unit/spec" 'Spec ABC-123')
 	research=$(own_task "$unit/research" 'Research ABC-123')
-	spike=$(new_task 'Try the other gateway' --folder "$unit/spec" --join "$unit/spec")
-	koan block "$spec" --blocked-by "$spike" >/dev/null
+	spike=$(new_task 'Try the other gateway' --folder "$unit/spec" --join "$unit/spec" --blocks "$spec" --notes 'Which gateway?')
+	equals "$(koan show "$spec" | jq -c --argjson spike "$spike" '[.result.task.blocked_by[].id] | index($spike) != null')" true
 	late=$(new_task 'Read the logs' --folder "$unit/research" --join "$unit/research")
 	for state in open complete; do
 		if [ "$state" = complete ]; then
@@ -119,11 +125,25 @@ for unit in /ABC-123 /PAY-1/ABC-123; do
 			id=$(own_task "$unit/${reader%%:*}" "${reader#*:} ABC-123")
 			out=$(notes_of "$id")
 			has 'titled "Spec ABC-123"'
-			equals "$(listed_by "$id" | jq -r '.result.tasks[] | select(.title == "Spec ABC-123") | .notes_path')" \
+			equals "$(listed_by "$id" spec | jq -r '.result.tasks[] | select(.title == "Spec ABC-123") | .notes_path')" \
 				"$(koan show "$spec" | jq -r .result.task.notes_path)"
 		done
-		equals "$(listed_by "$spec" | jq -c '[.result.tasks[] | select(.gate == null) | .id] | sort')" "[$research,$late]"
+		equals "$(listed_by "$spec" research | jq -c '[.result.tasks[] | select(.gate == null) | .id] | sort')" "[$research,$late]"
+		equals "$(listed_by "$spec" spec | jq -c '[.result.tasks[] | select(.gate == null) | .id] | sort')" "[$spec,$spike]"
 	done
+done
+
+test_case "the notes name the gates to hold by the unit's path, in and out of an epic"
+"$uow" implementation ABC-123 >/dev/null
+"$uow" epic PAY-1 >/dev/null
+"$uow" implementation ABC-123 --in /PAY-1 >/dev/null
+for unit in /ABC-123 /PAY-1/ABC-123; do
+	out=$(notes_of "$(own_task "$unit/spec" 'Spec ABC-123')")
+	has "the user must read this spec before anyone completes $unit/implementation.start"
+	koan where "$unit/implementation.start" >/dev/null || fail "no gate $unit/implementation.start"
+	out=$(notes_of "$(own_task "$unit/review" 'Review ABC-123')")
+	has "updates the spec before completing $unit/review.done"
+	koan where "$unit/review.done" >/dev/null || fail "no gate $unit/review.done"
 done
 
 test_case "the title is optional, and may hold shell characters"

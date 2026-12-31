@@ -106,11 +106,16 @@ Read the research findings first. This lists the research tasks; read the notes 
 
     $(list_phase research)
 
+Read the notes of any spike in this phase too. This lists them, along with this task and the gates:
+
+    $(list_phase spec)
+
 Then fill in the headings below. Two or three lines in all is enough for a trivial change.
 
 - The user makes the decisions. List the options and open questions, and don't settle them alone.
-- If a question needs a PoC, report it, so that the coordinator can add a spike task to this phase that blocks this one.
+- If a question needs a PoC, report it, so that the coordinator can add a spike task to this phase that blocks this one. Say what the spike's notes need: the question to answer, that the code is thrown away and kept outside the unit's worktree, and to record the findings there.
 - Rules that outlive this unit belong in the code repo's own docs. Under What changes, name the docs that need changing.
+- When you report, say that the user must read this spec before anyone completes $root/implementation.start.
 
 ## What changes
 
@@ -147,6 +152,8 @@ Check the change, docs included, against the spec, not only for code quality. Th
 ## Spec statements with no test
 
 ## Decisions made during the build that should go back into the spec
+
+(Report these, so that the coordinator or the user updates the spec before completing $root/review.done. Clean up reads only the spec, so anything left out of it is lost.)
 
 ## Other problems
 EOF
